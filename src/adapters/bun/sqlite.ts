@@ -27,7 +27,13 @@ export function storage(path: string): SecretStore {
   const purge = db.query("DELETE FROM secrets WHERE expires <= ?");
   const cleanup = () => purge.run(Date.now());
   cleanup();
-  setInterval(cleanup, 60_000);
+  setInterval(() => {
+    try {
+      cleanup();
+    } catch {
+      console.error("SQLite cleanup failed. Retrying in one minute.");
+    }
+  }, 60_000);
   return {
     async create(id, { secret, iv, expiresAt, viewsLeft }) {
       insert.run(id, secret, JSON.stringify(iv), expiresAt, viewsLeft);

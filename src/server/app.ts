@@ -53,7 +53,7 @@ async function handle(request: Request, start: Renderer, context: AppContext) {
   const url = new URL(request.url);
   const path = url.pathname;
   if (!secure && !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) {
-    if (request.method !== "GET") return empty(400);
+    if (request.method !== "GET" && request.method !== "HEAD") return empty(400);
     url.protocol = "https:";
     return new Response(null, { status: 308, headers: { ...headers, Location: url.href } });
   }
@@ -71,7 +71,15 @@ async function handle(request: Request, start: Renderer, context: AppContext) {
     return result ? Response.json(result, { headers }) : empty(404);
   }
   if (path.startsWith("/api/")) return empty(404);
-  if (request.method !== "GET") return empty(405);
+  if (request.method !== "GET" && request.method !== "HEAD") return empty(405);
+  const head = request.method === "HEAD";
+  const response = await renderPage(head ? new Request(request, { method: "GET" }) : request, start, context, path);
+  if (!head) return response;
+  void response.body?.cancel().catch(() => {});
+  return new Response(null, response);
+}
+
+async function renderPage(request: Request, start: Renderer, context: AppContext, path: string) {
   const asset = context.asset?.(path);
   if (asset) return asset;
   if (path === "/")

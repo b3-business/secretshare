@@ -99,7 +99,17 @@ test("Only a POST to the exact API path consumes the single view", async () => {
   check(await request(path + "/", { method: "POST" }), 404);
   check(await request("/api/secret/invalid", { method: "POST" }), 404);
   check(await request("/secret/" + link, { method: "POST" }), 405);
+  for (const route of ["/create", "/secret/" + link]) {
+    const head = await request(route, { method: "HEAD" });
+    check(head, 200);
+    assert.equal(head.body, null);
+    assert.ok(head.headers.has("content-security-policy"));
+  }
+  const root = await request("/", { method: "HEAD" });
+  check(root, 303);
+  assert.equal(root.headers.get("location"), "/create");
   const page = await request("/secret/" + link);
+  assert.match(await page.text(), /<noscript>[^<]*JavaScript/);
   check(page, 200);
   assert.match(page.headers.get("content-security-policy") ?? "", /frame-ancestors 'none'/);
   check(await request(path, { method: "POST" }), 200);

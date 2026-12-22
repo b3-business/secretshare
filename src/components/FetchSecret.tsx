@@ -43,7 +43,10 @@ export default function FetchSecret({ uuid }: { uuid: string }) {
       loading={t("loading")}
       submit={(data) => {
         if (window.location.hash !== hash) throw new Error();
-        return submit(data, uuid, key);
+        return submit(data, uuid, key).catch(() => ({
+          type: "error" as const,
+          text: () => t("retrievalFailed"),
+        }));
       }}
     >
       {(field) => (

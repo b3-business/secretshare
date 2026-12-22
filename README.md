@@ -6,6 +6,8 @@
 token or private message. Your browser encrypts it before upload. By default,
 the link expires after **24 hours or one retrieval**, whichever comes first.
 
+Choose English or German in the language menu. The labels below are German.
+
 **Send a secret**
 
 1. Enter your message in **Secret**. Adjust the lifetime (**Gültig für**) and
@@ -70,6 +72,8 @@ Open [the local app](http://127.0.0.1:3000/create). On Windows, run
 The executable includes the UI
 and runtime. The server needs no separate Bun or Node.js installation.
 
+The executable loads `.env` files automatically. Start it in a trusted working directory.
+
 - **Storage:** Run one process. Set `DATABASE_PATH` to a persistent SQLite file
   accessible only to the service account. It defaults to `./secretshare.sqlite`
   in the working directory.
@@ -94,7 +98,7 @@ Open the printed URL. Restart after edits. Local secrets disappear on restart.
 
 ### Local checks
 
-GitHub Actions is disabled for this repository. Run these checks locally
+GitHub Actions is disabled for this repository. The workflow covers both adapters. Run these checks locally
 before deploying. Build first so the tests use the current Worker bundle.
 
 ```sh
@@ -156,7 +160,7 @@ discovery after build changes.
 
 [Encryption](#passphrase-format-and-compatibility) · [Storage and retention](#storage-and-view-limits) · [HTTP API](#http-api) · [Privacy](#privacy-and-transport) · [Deployment](#deployment)
 
-TanStack Start renders the German React UI on Cloudflare Workers.
+TanStack Start renders the English and German React UI on both platforms.
 Encryption and decryption run in the browser. Both modes use AES-256-GCM
 with a fresh random 12-byte IV and a 16-byte authentication tag.
 
@@ -297,3 +301,7 @@ file with the change. Review pending bumps with `bun run changeset status`.
 When preparing a release, run `bun run changeset version` and review the
 updated package version, changelog and removal of consumed changesets.
 SecretShare is a private app. Deployment is a separate step.
+
+## License
+
+[MIT](LICENSE)

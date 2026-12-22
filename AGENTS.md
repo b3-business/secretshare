@@ -57,7 +57,7 @@ API suite, asset loading, restart persistence and concurrent consumption.
   and architecture. Smoke-test on matching hosts with a fresh temporary
   database, including restart and one-time retrieval. Record untested targets.
 - Generate SHA-256 checksums for the five final files. With publication approval,
-  tag the verified commit as `v<version>` and attach the binaries, checksums
+  tag the verified commit as `<version>` (without a `v` prefix) and attach the binaries, checksums
   and changelog notes to the GitHub release. Verify downloads and checksums.
   Never upload databases, environment files or the entire build directory.
 - Record the release version, commit, Worker version, artifact links and

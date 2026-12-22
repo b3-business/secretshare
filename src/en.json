@@ -1,4 +1,5 @@
 {
+  "retrievalFailed": "Retrieval failed. A lost connection may still have cost a view. Check your connection and ask for a new link if needed.",
   "share": "Share a secret",
   "create": "Create link",
   "encrypting": "Encrypting …",

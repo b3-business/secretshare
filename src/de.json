@@ -1,4 +1,5 @@
 {
+  "retrievalFailed": "Abruf fehlgeschlagen. Auch bei einem Verbindungsabbruch kann der Abruf bereits gezählt worden sein. Prüfe deine Verbindung und bitte bei Bedarf um einen neuen Link.",
   "share": "Secret teilen",
   "create": "Link erstellen",
   "encrypting": "Wird verschlüsselt …",

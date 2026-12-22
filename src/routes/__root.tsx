@@ -29,6 +29,7 @@ function Shell({ children }: { children: ReactNode }) {
         <head><HeadContent /></head>
         <body className="min-w-[220px] mb-8">
           <Header />
+          <noscript>Bitte JavaScript aktivieren und neu laden. Enable JavaScript and reload to encrypt and decrypt messages.</noscript>
           {children}
           <Footer />
           <Scripts />
