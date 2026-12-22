@@ -262,3 +262,13 @@ Vite embeds the build timestamp in both bundles. The footer displays it
 in German local time (Europe/Berlin, MEZ or MESZ). Redeploying an existing
 bundle or rolling back preserves its original build time. The footer
 requires no Cloudflare credentials or runtime API requests.
+
+## Release notes
+
+Run `bun run changeset` with each release-worthy change. Select
+`secretshare`, choose the version bump and commit the generated Markdown
+file with the change. Review pending bumps with `bun run changeset status`.
+
+When preparing a release, run `bun run changeset version` and review the
+updated package version, changelog and removal of consumed changesets.
+SecretShare is a private app. Deployment is a separate step.
