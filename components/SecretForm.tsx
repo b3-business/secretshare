@@ -168,7 +168,7 @@ function Result({
       <div className={link ? "link-field" : undefined}>
         <textarea
           id="result-value"
-          rows={link ? 3 : 6}
+          rows={link ? 5 : 6}
           readOnly
           value={masked ? "****************" : value}
           aria-label={masked ? "Link verborgen" : undefined}

@@ -49,11 +49,18 @@ async function fixture(t) {
     await checkDisabled();
     const toggle = page.getByRole("button", { name: "Link anzeigen" });
     assert.ok(await toggle.locator("svg").isVisible());
-    const field = await masked.boundingBox();
-    const eye = await toggle.boundingBox();
-    assert.ok(eye.x > field.x + field.width / 2 && eye.x + eye.width <= field.x + field.width);
-    assert.ok(eye.y >= field.y && eye.y + eye.height <= field.y + field.height);
+    async function checkLayout() {
+      const field = await page.locator(".link-field").boundingBox();
+      const text = await page.locator("#result-value").boundingBox();
+      const eye = await page.locator(".link-field button").boundingBox();
+      assert.ok(text.x + text.width + 6 <= eye.x, "Keep the scrollbar clear of the focus ring");
+      assert.ok(eye.x + eye.width + 16 <= field.x + field.width);
+      assert.ok(eye.y >= field.y && eye.y + eye.height <= field.y + field.height);
+    }
+    assert.ok(await masked.evaluate(el => el.rows >= 5));
+    await checkLayout();
     await toggle.click();
+    await checkLayout();
     const link = new URL(await page.getByRole("textbox", { name: "Link", exact: true }).inputValue());
     assert.ok(await open.isEnabled());
     assert.ok(await open.locator("svg").isVisible());

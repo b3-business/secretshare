@@ -109,19 +109,24 @@ button:hover {
   background: color-mix(in oklch, theme("colors.primary") 84%, white);
 }
 .link-field {
-  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
   margin-top: 7px;
+  padding-right: 16px;
+  border: 1px solid #718894;
+  border-radius: 9px;
+  background: #fbfdfd;
 }
 .link-field textarea {
   margin-top: 0;
-  padding-right: 54px;
+  min-width: 0;
+  border: 0;
+  background: transparent;
   resize: none;
 }
 .link-field button {
-  position: absolute;
-  top: 50%;
-  right: 5px;
-  transform: translateY(-50%);
   display: grid;
   place-items: center;
   width: 44px;
