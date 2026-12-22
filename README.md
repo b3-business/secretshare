@@ -1,57 +1,83 @@
 # SecretShare
 
-[Share a secret](https://secretshare.bjesuiter.dev/create) · [Read a secret](#read-a-secret) · [Run locally](#run-locally) · [Technical reference](#technical-reference)
+## Usage
 
-SecretShare lets you send a password, token, or private message as a temporary
-link. Your browser encrypts the text before uploading it. By default, the link
-expires after **24 hours or one retrieval**, whichever comes first.
+[Open SecretShare](https://secretshare.bjesuiter.dev/create) to share a password,
+token or private message. Your browser encrypts it before upload. By default,
+the link expires after **24 hours or one retrieval**, whichever comes first.
 
-The app is in German. The steps below use the labels you’ll see on screen.
+**Send a secret**
 
-## Share a secret
+1. Enter your message in **Secret**. Adjust the lifetime (**Gültig für**) and
+   view limit (**Maximale Abrufe**) if needed.
+2. By default, anyone with the full link can read the message. For extra
+   protection, select **Eigene Passphrase verwenden** and send the passphrase
+   through a separate channel.
+3. Select **Link erstellen**. Once **Link kopiert** appears, paste the complete
+   link into a private message. If copying fails, use **Link kopieren** or
+   the eye icon. Include everything after `#` if present.
 
-1. [Open SecretShare](https://secretshare.bjesuiter.dev/create) and enter your
-   text in **Secret** (up to about 48 KB).
-2. Choose how long the link should work under **Gültig für**. For a custom
-   duration, select **Eigene Dauer** and enter hours and minutes. You can set
-   anything from one minute to 365 days.
-3. Set **Maximale Abrufe** to the number of times the message can be retrieved
-   (1 to 10,000).
-   Everyone with the link shares this limit.
-4. Choose how the recipient will unlock the message.
-   - **Link alone** (default) — Anyone with the complete link can read the
-     message. Treat the link like the secret itself.
-   - **Link and passphrase** — Check **Eigene Passphrase verwenden** and enter
-     a strong, unique passphrase. Send it through a different channel, for
-     example by phone if you send the link by email.
-5. Select **Link erstellen**. The app hides the link on screen and tries to
-   copy it automatically. When you see **Link kopiert.**, paste it into a
-   private message to the recipient.
+**Read a secret**
 
-If copying fails, try **Link kopieren**. You can also select the eye icon
-(**Link anzeigen**) and copy the full link manually, including everything
-after the `#` if present.
+Open the link, enter the passphrase if agreed, then select **Secret abrufen**.
+Opening the page costs no views. **A wrong passphrase uses a view.** If the
+passphrase prompt is unexpected, ask for the full link before continuing.
+Use **Secret kopieren** to save the message before closing the page.
 
-## Read a secret
+## Deployment
 
-**Opening the link does not use a retrieval.** You can open the page and
-wait until you’re ready to read the message.
+Choose [Cloudflare Workers](#cloudflare-workers) for managed hosting or
+[Standalone](#standalone) to run one executable on your own server.
+Each deployment has its own storage. Existing links stay on the original server.
 
-1. If you see **Passphrase**, enter the passphrase the sender gave you.
-   If you weren’t expecting a passphrase, ask the sender for the full link
-   before continuing. Part of the link may be missing.
-2. Select **Secret abrufen**. The server counts the retrieval before your
-   browser decrypts the message. **A wrong passphrase uses a retrieval**,
-   and an interrupted download can use one too.
-3. Use **Secret kopieren** if you need to save the message before closing
-   the page. **Keine weiteren Abrufe möglich** means you’re looking at the
-   last copy available through this link.
+For either option, install [Bun](https://bun.sh/) 1.5.0 and
+[Node.js](https://nodejs.org/) 24.7+ on the build machine. From the repository
+root, run `bun install --frozen-lockfile`.
 
-The limit controls how often SecretShare delivers the message. Recipients
-can still save or forward what they’ve read. For details about what remains
-in backups after expiry, see [Storage and view limits](#storage-and-view-limits).
+### Cloudflare Workers
 
-### Having trouble?
+1. Use a Cloudflare account with a domain managed by Cloudflare. In
+   [cloudflare.config.ts](cloudflare.config.ts), set `worker.name` to your
+   Worker name and replace `worker.domains` with your own hostname, for
+   example `["secrets.example.com"]`. The default configuration disables
+   `workers.dev`.
+2. Sign in and preview the deployment. The configuration declares the SQLite
+   Durable Object that stores secrets and the two rate limits.
+
+   ```sh
+   bun run cf auth login
+   bun run deploy:cloudflare --dry-run
+   ```
+
+3. Check the target account, hostname and [privacy settings](#privacy-and-transport).
+   Run `bun run deploy:cloudflare` and open `https://secrets.example.com/create`
+   on your chosen hostname.
+
+### Standalone
+
+Build for the current machine and start the server from a private, writable
+directory. From the repository root on macOS or Linux, run
+
+```sh
+bun run build:bun
+./dist/secretshare
+```
+
+Open [the local app](http://127.0.0.1:3000/create). On Windows, run
+`.\dist\secretshare.exe`. To build for another machine, run
+`bun run build:bun:all` and copy the matching executable from `dist/release/`
+(Linux, macOS/Darwin or Windows, x64 or ARM64). The executable includes the UI
+and runtime. The server needs no separate Bun or Node.js installation.
+
+- **Storage:** Run one process. Set `DATABASE_PATH` to a persistent SQLite file
+  accessible only to the service account. It defaults to `./secretshare.sqlite`
+  in the working directory.
+- **Network:** `HOST` and `PORT` default to `127.0.0.1` and `3000`. For public use,
+  put an HTTPS reverse proxy in front. Set `TRUST_PROXY=1` only if the proxy
+  is the sole client, preserves `Host` and overwrites `X-Forwarded-Proto` and
+  `X-Real-IP`. Disable request logging for secret URLs.
+
+## Troubleshooting
 
 | What you see | What to do |
 | --- | --- |
@@ -60,44 +86,12 @@ in backups after expiry, see [Storage and view limits](#storage-and-view-limits)
 | **Secret nicht verfügbar** | If the link has expired or all retrievals are used, ask the sender to create a new link. |
 | **Zu viele Abrufe** | Wait a minute before trying again. This rate limit does not use a retrieval. |
 
-## Run locally
+## Development
 
-Use Node.js 24.7+ and Bun 1.5.0. From the repository root, run
+Run `bun run dev` to build and start the Cloudflare Worker locally in Miniflare.
+Open the printed URL. Restart after edits. Local secrets disappear on restart.
 
-```sh
-bun install --frozen-lockfile
-bun run dev
-```
-
-Open the local URL printed in your terminal. The command builds once and
-starts Miniflare. Restart it after edits. Local secrets disappear on restart.
-
-## Standalone server
-
-After installing dependencies, run the following commands.
-
-```sh
-bun run build:bun
-./dist/secretshare
-```
-
-Open http://127.0.0.1:3000/create. Copy just the executable to a machine
-with the same OS and architecture. It embeds the UI and server and needs
-no Bun installation or Cloudflare services. Run `bun run test:bun` to rebuild
-and run the shared API suite plus a restart test against the isolated executable.
-
-Set `HOST` and `PORT` to change the listener. Set `DATABASE_PATH` to a
-persistent writable SQLite file (default `./secretshare.sqlite`). Use one
-process. Reads enforce expiry immediately and remove the final view
-atomically. Cleanup runs on startup and every minute. Per-IP limits
-(10 creates and 60 reads per minute) reset on restart.
-
-For public use, terminate HTTPS at a reverse proxy. Set `TRUST_PROXY=1`
-only when the proxy is the sole client of the listener and overwrites
-`X-Forwarded-Proto` and `X-Real-IP`. Preserve the original Host header.
-Disable request logging for secret URLs at the proxy.
-
-## Local checks
+### Local checks
 
 GitHub Actions is disabled for this repository. Run these checks locally
 before deploying. Build first so the tests use the current Worker bundle.
@@ -108,6 +102,7 @@ bun run build
 bun run typecheck
 bun run test:install
 bun run test
+bun run test:bun
 ```
 
 ### Entry points
@@ -197,6 +192,10 @@ when the browser learns the format.
 
 ### Storage and view limits
 
+The standalone server checks expiry on every read and removes the last view
+atomically. It purges expired records at startup and every minute. Per-IP
+limits reset on restart. SQLite backups can retain deleted records.
+
 The Worker persists encrypted records. Requests for the same link must agree on who gets the
 last view, even when they arrive simultaneously in different regions.
 Workers KV is eventually consistent, so two readers could both see one
@@ -259,7 +258,7 @@ from zone logs, external analytics and request capture. Verify the TLS
 certificate and HTTPS settings. The Worker config cannot enforce these
 account and zone settings.
 
-### Deployment
+### Cloudflare operations and rollback
 
 The Worker serves https://secretshare.bjesuiter.dev through the configured
 custom domain with workers.dev disabled. Use the Cloudflare account that
