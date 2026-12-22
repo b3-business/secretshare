@@ -1,16 +1,28 @@
 import { globSync, readFileSync } from "node:fs";
-import { Miniflare } from "miniflare";
+import { Miniflare, type ModuleDefinition } from "miniflare";
 import { pathToFileURL } from "node:url";
 
 const output = ".cloudflare/output/v1/workers/default";
 const bundle = output + "/bundle";
 
+type WorkerConfig = {
+  manifest: { mainModule: string };
+  env: Record<string, {
+    type: "rate-limit";
+    namespace: string;
+    simple: { limit: number; period: 10 | 60 };
+  }>;
+  compatibilityFlags: string[];
+  compatibilityDate: string;
+  exports: { Secret: { storage: string } };
+};
+
 export function localWorker(entrySuffix = "") {
-  const config = JSON.parse(readFileSync(output + "/worker.config.json", "utf8"));
+  const config: WorkerConfig = JSON.parse(readFileSync(output + "/worker.config.json", "utf8"));
   const entry = config.manifest.mainModule;
   const modules = [entry, ...globSync("assets/*.js", { cwd: bundle })].map((file) => {
     const path = bundle + "/" + file;
-    const module = { type: "ESModule", path };
+    const module: ModuleDefinition = { type: "ESModule", path };
     if (file === entry && entrySuffix) {
       module.contents = readFileSync(path, "utf8") + entrySuffix;
     }

@@ -1,6 +1,6 @@
 import { test } from "bun:test";
 import assert from "node:assert/strict";
-import { testWorker, waitForRateWindow } from "./test-runtime.mjs";
+import { testWorker, waitForRateWindow } from "./test-runtime.ts";
 import { encrypt, decrypt } from "../src/utils/crypt.ts";
 
 test("Start renders pages and serves assets with a fresh script nonce", async () => {
@@ -9,7 +9,9 @@ test("Start renders pages and serves assets with a fresh script nonce", async ()
   assert.equal(create.status, 200);
   assert.equal(create.headers.get("cache-control"), "no-store");
   const policy = create.headers.get("content-security-policy");
-  const nonce = policy.match(/'nonce-([^']+)'/)[1];
+  assert.ok(policy);
+  const nonce = policy.match(/'nonce-([^']+)'/)?.[1];
+  assert.ok(nonce);
   assert.match(policy, /form-action 'none'/);
   const html = await create.text();
   assert.ok(html.includes('href="https://github.com/b3-business/secretshare"'));
@@ -26,17 +28,18 @@ test("Start renders pages and serves assets with a fresh script nonce", async ()
   assert.match(html, /<fieldset[^>]* disabled/);
   assert.match(html, /<button[^>]*type="submit"[^>]* disabled/);
   const scripts = html.match(/<script[^>]*>/g);
-  assert.ok(scripts.length > 0);
+  assert.ok(scripts && scripts.length > 0);
   for (const tag of scripts) assert.ok(tag.includes(`nonce="${nonce}"`));
   for (const [, path] of html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)) {
     const asset = await get(path);
     assert.equal(asset.status, 200);
-    assert.match(asset.headers.get("content-type"), /javascript|css/);
+    assert.match(asset.headers.get("content-type") ?? "", /javascript|css/);
     assert.ok((await asset.arrayBuffer()).byteLength > 0);
   }
   const secret = await get("/secret/example");
   assert.equal(secret.status, 200);
-  assert.ok(!secret.headers.get("content-security-policy").includes(nonce));
+  const secretPolicy = secret.headers.get("content-security-policy");
+  assert.ok(secretPolicy && !secretPolicy.includes(nonce));
   const secretHtml = await secret.text();
   assert.ok(secretHtml.includes(buildTime[0]));
   assert.match(secretHtml, /<title>Secret abrufen – SecretShare<\/title>/);
@@ -61,7 +64,7 @@ test("Worker round trip, concurrent views and expiry", async () => {
     };
   `);
   const payload = await encrypt("test passphrase", "synthetic secret", "generated");
-  async function create(expireIn, allowedViews) {
+  async function create(expireIn: number, allowedViews: number) {
     const response = await get("/api/create", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -70,12 +73,13 @@ test("Worker round trip, concurrent views and expiry", async () => {
     assert.equal(response.status, 201);
     return "/api/secret/" + (await response.json()).link;
   }
-  const consume = (path) => get(path, { method: "POST" });
+  const consume = (path: string) => get(path, { method: "POST" });
   const single = await create(-1, 1);
   const namespace = await runtime.getDurableObjectNamespace("SECRET");
-  const stub = namespace.get(namespace.idFromName(single.split("/").pop()));
+  const stub = namespace.get(namespace.idFromName(single.slice("/api/secret/".length)));
   const alarm = async () => (await stub.fetch("https://test.local/")).json();
-  assert.ok((await alarm()) > Date.now());
+  const scheduled = await alarm();
+  assert.ok(typeof scheduled === "number" && scheduled > Date.now());
   assert.equal((await consume(single)).status, 200);
   assert.equal(await alarm(), null);
   assert.equal((await consume(single)).status, 404);
@@ -106,14 +110,14 @@ test("Worker round trip, concurrent views and expiry", async () => {
 
 test("Per-IP limits separate create and retrieval attempts", async () => {
   const { request } = await testWorker();
-  const post = (path, ip = "192.0.2.1") =>
+  const post = (path: string, ip = "192.0.2.1") =>
     request(path, {
       method: "POST",
       headers: { "CF-Connecting-IP": ip },
     });
   const create = "/api/create";
   const retrieve = "/api/secret/" + crypto.randomUUID();
-  for (const [path, limit, status] of [[create, 10, 415], [retrieve, 60, 404]]) {
+  for (const [path, limit, status] of [[create, 10, 415], [retrieve, 60, 404]] as const) {
     await waitForRateWindow();
     for (let i = 0; i < limit; i++) {
       assert.equal((await post(path)).status, status);

@@ -91,7 +91,7 @@ Both test suites and their shared test helpers live in `tests/`.
 - Vite builds the client and server bundles, processes Tailwind CSS v4 with
   `@tailwindcss/vite` and copies `public/` into the Worker assets directory.
   Define theme colors in the `@theme` block in `src/styles.css`.
-- `scripts/local.mjs` starts Miniflare and also provides the runtime for
+- `scripts/local.ts` starts Miniflare and also provides the runtime for
   both test suites. It reads the entry module, compatibility settings and SQLite
   storage mode from the built Worker configuration. Bun imports
   `src/utils/crypt.ts` directly to test existing links and new round trips
@@ -115,7 +115,7 @@ Both test suites and their shared test helpers live in `tests/`.
   It also checks worker loading, failure handling, salt freshness, an old
   link and interoperability with Node's native Argon2id.
 
-Knip treats `scripts/local.mjs` as a development entry point. It discovers tests
+Knip treats `scripts/local.ts` as a development entry point. It discovers tests
 through `package.json` and the Worker
 through the Cloudflare configuration. Its Vite integration discovers the
 Start router and route tree. Run `bun run knip --debug` to inspect

@@ -1,6 +1,6 @@
 import { test } from "bun:test";
 import assert from "node:assert/strict";
-import { testWorker, waitForRateWindow } from "./test-runtime.mjs";
+import { testWorker, waitForRateWindow } from "./test-runtime.ts";
 
 const valid = {
   encryptedSecret: Buffer.alloc(17).toString("base64"),
@@ -9,7 +9,7 @@ const valid = {
   allowedViews: 1,
 };
 
-function check(response, status) {
+function check(response: Response, status: number) {
   assert.equal(response.status, status);
   for (const [name, value] of Object.entries({
     "cache-control": "no-store",
@@ -24,7 +24,7 @@ async function fixture() {
   const { request } = await testWorker();
   // Keep the per-IP limiter independent of the number of validation cases.
   let client = 0;
-  const create = (body, type = "application/json") =>
+  const create = (body: unknown, type = "application/json") =>
     request("/api/create", {
       method: "POST",
       headers: { "content-type": type, "CF-Connecting-IP": "192.0.2." + ++client },
@@ -100,7 +100,7 @@ test("Only a POST to the exact API path consumes the single view", async () => {
   check(await request("/secret/" + link, { method: "POST" }), 405);
   const page = await request("/secret/" + link);
   check(page, 200);
-  assert.match(page.headers.get("content-security-policy"), /frame-ancestors 'none'/);
+  assert.match(page.headers.get("content-security-policy") ?? "", /frame-ancestors 'none'/);
   check(await request(path, { method: "POST" }), 200);
   const spent = await request(path, { method: "POST" });
   check(spent, 404);

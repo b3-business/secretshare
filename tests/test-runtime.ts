@@ -1,11 +1,11 @@
 import { onTestFinished } from "bun:test";
-import { localWorker } from "../scripts/local.mjs";
+import { localWorker } from "../scripts/local.ts";
 
-export async function testWorker(source) {
+export async function testWorker(source = "") {
   const runtime = localWorker(source);
   onTestFinished(() => runtime.dispose());
   const { origin } = await runtime.ready;
-  const request = (path, options) =>
+  const request = (path: string, options?: RequestInit) =>
     fetch(origin + path, { ...options, redirect: "manual" });
   return { runtime, request };
 }

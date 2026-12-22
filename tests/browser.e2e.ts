@@ -1,14 +1,22 @@
 import { argon2Sync, createDecipheriv } from "node:crypto";
-import test from "node:test";
+import test, { type TestContext } from "node:test";
 import assert from "node:assert/strict";
-import { chromium } from "playwright";
-import { localWorker } from "../scripts/local.mjs";
+import { chromium, type BrowserContextOptions, type Page } from "playwright";
+import { localWorker } from "../scripts/local.ts";
 
 const secret = "synthetic-message-93b1";
 const passphrase = "synthetic-passphrase-41cf";
 const wrong = "synthetic-wrong-82ac";
 
-async function fixture(t, options = {}) {
+type CreatePayload = { encryptedSecret: string; iv: Record<string, number> };
+
+declare global {
+  interface Window {
+    copies: string[];
+  }
+}
+
+async function fixture(t: TestContext, options: BrowserContextOptions = {}) {
   const runtime = localWorker();
   t.after(() => runtime.dispose());
   const { origin } = await runtime.ready;
@@ -16,7 +24,12 @@ async function fixture(t, options = {}) {
   t.after(() => browser.close());
   const context = await browser.newContext({ ...options, serviceWorkers: "block" });
   context.setDefaultTimeout(10000);
-  const requests = [];
+  const requests: {
+    url: string;
+    method: string;
+    headers: Record<string, string>;
+    body: string | null;
+  }[] = [];
   await context.route("**/*", async (route) => {
     const request = route.request();
     const url = new URL(request.url());
@@ -53,11 +66,12 @@ async function fixture(t, options = {}) {
       const field = await page.locator(".link-field").boundingBox();
       const text = await page.locator("#result-value").boundingBox();
       const eye = await page.locator(".link-field button").boundingBox();
+      assert.ok(field && text && eye);
       assert.ok(text.x + text.width + 6 <= eye.x, "Keep the scrollbar clear of the focus ring");
       assert.ok(eye.x + eye.width + 16 <= field.x + field.width);
       assert.ok(eye.y >= field.y && eye.y + eye.height <= field.y + field.height);
     }
-    assert.ok(await masked.evaluate(el => el.rows >= 5));
+    assert.ok(await masked.evaluate(el => el instanceof HTMLTextAreaElement && el.rows >= 5));
     await checkLayout();
     await toggle.click();
     await checkLayout();
@@ -75,7 +89,7 @@ async function fixture(t, options = {}) {
     return link;
   }
 
-  function checkRequests(link, views, ...keys) {
+  function checkRequests(link: URL, views: number, ...keys: string[]) {
     for (const request of requests) {
       assert.equal(new URL(request.url).origin, origin);
       const data = JSON.stringify(request);
@@ -91,6 +105,7 @@ async function fixture(t, options = {}) {
       ["POST", origin + "/api/create"],
       ...Array(views).fill(["POST", origin + "/api" + link.pathname]),
     ]);
+    assert.ok(api[0].body);
     assert.deepEqual(Object.keys(JSON.parse(api[0].body)).sort(),
       ["allowedViews", "encryptedSecret", "expireIn", "iv"]);
     for (const request of api.slice(1)) assert.equal(request.body, null);
@@ -98,17 +113,22 @@ async function fixture(t, options = {}) {
 
   const retrieve = () => page.getByRole("button", { name: "Secret abrufen" }).click();
   const workerLoads = () => requests.filter(r => /argon2\.worker-|\.wasm$/.test(r.url)).length;
-  const payload = () => JSON.parse(requests.findLast(r => r.url.endsWith("/api/create")).body);
+  function payload(): CreatePayload {
+    const body = requests.filter(r => r.url.endsWith("/api/create")).at(-1)?.body;
+    assert.ok(body);
+    return JSON.parse(body);
+  }
   return { page, create, retrieve, checkRequests, workerLoads, payload, origin };
 }
 
-async function checkBackLink(page) {
+async function checkBackLink(page: Page) {
   const card = page.getByRole("main");
   const back = card.getByRole("link", { name: "Neues Secret erstellen", exact: true });
   assert.equal(await back.getAttribute("href"), "/create");
   assert.ok(await back.locator("svg").isVisible());
   const link = await back.boundingBox();
   const heading = await card.getByRole("heading", { level: 1 }).boundingBox();
+  assert.ok(link && heading);
   assert.ok(link.y + link.height <= heading.y);
   assert.ok(Math.abs(link.x - heading.x) < 2);
 }
@@ -119,7 +139,7 @@ test("Generated link decrypts once and then shows the exhausted-link error", asy
   await page.evaluate(() => {
     window.copies = [];
     Object.defineProperty(navigator.clipboard, "writeText", {
-      value: async (value) => { window.copies.push(value); },
+      value: async (value: string) => { window.copies.push(value); },
     });
   });
   const link = await create();
@@ -173,7 +193,7 @@ test("Wrong passphrase spends one view and the correct passphrase decrypts the l
 });
 
 // Cross-check the browser output with Node's independent implementation.
-function verifyArgon({ encryptedSecret, iv }) {
+function verifyArgon({ encryptedSecret, iv }: CreatePayload) {
   const [version, salt, body] = encryptedSecret.split(".");
   assert.equal(version, "a2id-v1");
   const nonce = Buffer.from(salt, "base64");
@@ -249,15 +269,17 @@ test("Blocked clipboard leaves the link masked and allows manual reveal", async 
   assert.match(await page.getByRole("textbox", { name: "Link", exact: true }).inputValue(), /#&encryptionKey=/);
 });
 
-async function checkResponsiveLayout(page, state) {
+async function checkResponsiveLayout(page: Page, state: string) {
   for (const width of [1440, 768, 501, 500, 414, 390, 375, 366, 365, 320, 300]) {
     await page.setViewportSize({ width, height: 720 });
     const problems = await page.evaluate((width) => {
       const issues = [];
       const root = document.documentElement;
       if (root.clientWidth !== width || root.scrollWidth > width) issues.push("viewport");
-      const main = document.querySelector("main").getBoundingClientRect();
-      if (document.querySelector("footer").getBoundingClientRect().top < main.bottom) {
+      const main = document.querySelector("main")?.getBoundingClientRect();
+      const footer = document.querySelector("footer");
+      if (!main || !footer) return ["missing main or footer"];
+      if (footer.getBoundingClientRect().top < main.bottom) {
         issues.push("footer overlaps card");
       }
       for (const el of document.querySelectorAll("header a, main > *, input, select, textarea, button, main a, footer > *")) {
@@ -282,6 +304,7 @@ async function checkResponsiveLayout(page, state) {
       const link = document.querySelector(".link-field textarea");
       if (link) {
         if (link.scrollHeight > link.clientHeight + 1) issues.push("link clipped");
+        if (!link.parentElement || !link.nextElementSibling) return ["missing link controls"];
         const field = link.parentElement.getBoundingClientRect();
         const eye = link.nextElementSibling.getBoundingClientRect();
         if (eye.left < link.getBoundingClientRect().right + 6 ||
