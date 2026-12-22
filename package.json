@@ -21,10 +21,12 @@
     "build:bun:all": "vite build --mode standalone && bun scripts/compile.ts --all"
   },
   "dependencies": {
+    "@radix-ui/react-select": "^2.5.1",
     "@tanstack/react-router": "^1.171.0",
     "@tanstack/react-start": "^1.170.1",
     "hash-wasm": "4.13.0",
     "i18next": "^27.2.16",
+    "lucide-react": "^1.95.0",
     "react": "19",
     "react-dom": "19",
     "react-i18next": "^18.0.4",

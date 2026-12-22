@@ -295,6 +295,12 @@ async function checkResponsiveLayout(page: Page, state: string) {
     await page.setViewportSize({ width, height: 720 });
     const problems = await page.evaluate((width) => {
       const issues = [];
+      const trigger = document.querySelector("header [role=combobox]")?.getBoundingClientRect();
+      const icon = document.querySelector("header [role=combobox] svg")?.getBoundingClientRect();
+      if (!trigger || !icon || trigger.right - icon.right < 12 ||
+          Math.abs(trigger.top + trigger.height / 2 - icon.top - icon.height / 2) > 0.5) {
+        issues.push("language icon alignment");
+      }
       const root = document.documentElement;
       if (root.clientWidth !== width || root.scrollWidth > width) issues.push("viewport");
       const main = document.querySelector("main")?.getBoundingClientRect();
@@ -396,7 +402,8 @@ test("Language changes preserve inputs, results and the decryption fragment", as
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
   await page.getByLabel("Maximale Abrufe").fill("2");
-  await page.getByLabel("Sprache").selectOption("en");
+  await page.getByRole("combobox", { name: "Sprache" }).click();
+  await page.getByRole("option", { name: "English" }).click();
   await page.getByRole("heading", { name: "Share a secret" }).waitFor();
   assert.equal(await page.title(), "Share a secret – SecretShare");
   assert.equal(await page.locator("html").getAttribute("lang"), "en");
@@ -408,11 +415,13 @@ test("Language changes preserve inputs, results and the decryption fragment", as
   const link = await page.locator("textarea").inputValue();
   assert.match(link, /#&encryptionKey=/);
   await page.goto(link);
-  await page.getByLabel("Language").selectOption("de");
+  await page.getByRole("combobox", { name: "Language" }).click();
+  await page.getByRole("option", { name: "Deutsch" }).click();
   assert.equal(page.url(), link);
   await page.getByRole("button", { name: "Secret abrufen" }).click();
   await page.getByText("Verbleibende Abrufe: 1").waitFor();
-  await page.getByLabel("Sprache").selectOption("en");
+  await page.getByRole("combobox", { name: "Sprache" }).click();
+  await page.getByRole("option", { name: "English" }).click();
   await page.getByText("1 view left.").waitFor();
   assert.equal(await page.locator("textarea").inputValue(), secret);
   await page.goto(link.split("#")[0] + "#&encryptionKey=!");
@@ -427,15 +436,16 @@ test("Browser language applies until a manual choice overrides it", async (t) =>
   const { page } = await fixture(t, { locale: "en-GB" });
   await page.getByRole("heading", { name: "Share a secret" }).waitFor();
   assert.equal(await page.evaluate(() => localStorage.getItem("language")), null);
-  await page.getByLabel("Language").selectOption("de");
+  await page.getByRole("combobox", { name: "Language" }).click();
+  await page.getByRole("option", { name: "Deutsch" }).click();
   await page.reload();
   await page.getByRole("heading", { name: "Secret teilen" }).waitFor();
-  assert.equal(await page.getByLabel("Sprache").inputValue(), "de");
+  assert.equal(await page.getByLabel("Sprache").innerText(), "Deutsch");
 });
 
 test("Unsupported browser languages fall back to German", async (t) => {
   const { page } = await fixture(t, { locale: "fr-FR" });
-  assert.equal(await page.getByLabel("Sprache").inputValue(), "de");
+  assert.equal(await page.getByLabel("Sprache").innerText(), "Deutsch");
 });
 
 test("Truncated keys cost no view and correcting the fragment resets the form", async (t) => {
@@ -477,6 +487,7 @@ test("A retrieval error follows the selected language", async (t) => {
   await page.route("**/api/secret/*", route => route.abort());
   await page.getByRole("button", { name: "Secret abrufen" }).click();
   await page.getByText(/Abruf fehlgeschlagen/).waitFor();
-  await page.getByLabel("Sprache").selectOption("en");
+  await page.getByRole("combobox", { name: "Sprache" }).click();
+  await page.getByRole("option", { name: "English" }).click();
   await page.getByText(/Retrieval failed/).waitFor();
 });

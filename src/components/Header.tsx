@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 export default function Header() {
   const { t, i18n } = useTranslation();
   return (
@@ -21,15 +22,18 @@ export default function Header() {
         </svg>
         SecretShare
       </a>
-      <select className="w-auto! mt-0!" aria-label={t("language")} value={i18n.language}
-        onChange={(event) => {
-          const language = event.currentTarget.value;
+      <Select value={i18n.language} onValueChange={(language) => {
           void i18n.changeLanguage(language);
           try { localStorage.setItem("language", language); } catch { /* Storage is optional. */ }
         }}>
-        <option lang="de" value="de">Deutsch</option>
-        <option lang="en" value="en">English</option>
-      </select>
+        <SelectTrigger aria-label={t("language")}>
+          <SelectValue>{i18n.language === "en" ? "English" : "Deutsch"}</SelectValue>
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem lang="de" value="de">Deutsch</SelectItem>
+          <SelectItem lang="en" value="en">English</SelectItem>
+        </SelectContent>
+      </Select>
     </header>
   );
 }
