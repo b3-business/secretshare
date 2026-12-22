@@ -1,6 +1,6 @@
 import { test } from "bun:test";
 import assert from "node:assert/strict";
-import { testWorker, waitForRateWindow } from "./test-runtime.ts";
+import { testApi, waitForRateWindow } from "./test-runtime.ts";
 
 const valid = {
   encryptedSecret: Buffer.alloc(17).toString("base64"),
@@ -21,16 +21,16 @@ function check(response: Response, status: number) {
 }
 
 async function fixture() {
-  const { request } = await testWorker();
+  const { request, clientHeader } = await testApi();
   // Keep the per-IP limiter independent of the number of validation cases.
   let client = 0;
   const create = (body: unknown, type = "application/json") =>
     request("/api/create", {
       method: "POST",
-      headers: { "content-type": type, "CF-Connecting-IP": "192.0.2." + ++client },
+      headers: { "content-type": type, [clientHeader]: "192.0.2." + ++client },
       body: typeof body === "string" ? body : JSON.stringify(body),
     });
-  return { request, create };
+  return { request, create, clientHeader };
 }
 
 test("Creation validates media type, JSON and the inclusive 64 KiB body limit", async () => {
@@ -108,7 +108,7 @@ test("Only a POST to the exact API path consumes the single view", async () => {
 });
 
 test("HTTP redirects GET to HTTPS and refuses POST", async () => {
-  const { request } = await testWorker();
+  const { request } = await testApi();
   // Exercise the non-local host policy over the same loopback connection.
   const headers = { Host: "example.test" };
   const redirect = await request("/create?x=1", { headers });
@@ -128,12 +128,12 @@ test("A twelve-byte IV array is normalized to an indexed object", async () => {
 });
 
 test("A rate-limited retrieval leaves the last view available to another client", async () => {
-  const { create, request } = await fixture();
+  const { create, request, clientHeader } = await fixture();
   const { link } = await (await create(valid)).json();
   const path = "/api/secret/" + link;
   const missing = "/api/secret/" + crypto.randomUUID();
   await waitForRateWindow();
   for (let i = 0; i < 60; i++) check(await request(missing, { method: "POST" }), 404);
   check(await request(path, { method: "POST" }), 429);
-  check(await request(path, { method: "POST", headers: { "CF-Connecting-IP": "192.0.2.42" } }), 200);
+  check(await request(path, { method: "POST", headers: { [clientHeader]: "192.0.2.42" } }), 200);
 });

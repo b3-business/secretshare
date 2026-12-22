@@ -1,6 +1,5 @@
-import { handle, type SecretRecord, type Store, type Action } from "./handle.ts";
 import { DurableObject } from "cloudflare:workers";
-import start from "@tanstack/react-start/server-entry";
+import type { SecretRecord } from "../../server/contracts.ts";
 
 export class Secret extends DurableObject {
   async create(record: SecretRecord) {
@@ -30,13 +29,3 @@ export class Secret extends DurableObject {
     await this.ctx.storage.deleteAll();
   }
 }
-
-type Env = Record<`${Action}_LIMIT`, RateLimit>;
-
-export default {
-  fetch(request: Request, env: Env, ctx: { exports: { Secret: Store } }) {
-    return handle(request, start, ctx.exports.Secret, (action) =>
-      env[`${action}_LIMIT`].limit({ key: request.headers.get("CF-Connecting-IP") || "unknown" })
-        .then(result => result.success));
-  },
-};

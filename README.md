@@ -84,7 +84,7 @@ bun run build:bun
 Open http://127.0.0.1:3000/create. Copy just the executable to a machine
 with the same OS and architecture. It embeds the UI and server and needs
 no Bun installation or Cloudflare services. Run `bun run test:bun` to rebuild
-and test the isolated executable across a restart.
+and run the shared API suite plus a restart test against the isolated executable.
 
 Set `HOST` and `PORT` to change the listener. Set `DATABASE_PATH` to a
 persistent writable SQLite file (default `./secretshare.sqlite`). Use one
@@ -113,13 +113,13 @@ bun run test
 ### Entry points
 
 React components live in `src/components/`, with global styles in `src/styles.css`.
-The Cloudflare Worker and its request helpers live in `src/worker/`.
+Shared HTTP logic lives in `src/server/`. The adapters in `src/adapters/` provide storage, rate limiting and runtime-specific request handling.
 Both test suites and their shared test helpers live in `tests/`.
 
 - The Cloudflare CLI runs Vite with TanStack Start and React. The build
   generates `src/routeTree.gen.ts` from `src/routes/`. Keep the generated tree
   in version control and rebuild after adding or renaming routes.
-- `src/worker/handle.ts` handles HTTPS, the root redirect and the JSON API. It hands
+- `src/server/app.ts` handles HTTPS, the root redirect and the JSON API. It hands
   page requests to Start with a per-request nonce for the hydration scripts.
   `src/router.tsx` creates a router for each request. The secret page reads
   the fragment after hydration and only submits on user interaction.

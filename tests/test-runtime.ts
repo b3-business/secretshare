@@ -17,3 +17,22 @@ export async function waitForRateWindow() {
     await new Promise((resolve) => setTimeout(resolve, remaining + 10));
   }
 }
+
+export async function testApi() {
+  if (process.env.TEST_RUNTIME !== "bun") {
+    return { request: (await testWorker()).request, clientHeader: "CF-Connecting-IP" };
+  }
+  const child = Bun.spawn(["./dist/secretshare"], {
+    env: { PORT: "0", DATABASE_PATH: ":memory:", TRUST_PROXY: "1" },
+    stdout: "pipe", stderr: "inherit",
+  });
+  onTestFinished(async () => {
+    child.kill();
+    await child.exited;
+  });
+  const { value } = await child.stdout.getReader().read();
+  const { origin } = new URL(new TextDecoder().decode(value).trim());
+  const request = (path: string, options?: RequestInit) =>
+    fetch(origin + path, { ...options, redirect: "manual" });
+  return { request, clientHeader: "X-Real-IP" };
+}

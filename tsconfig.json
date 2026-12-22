@@ -1,5 +1,5 @@
 {
-  "exclude": ["node_modules", "dist", "src/worker/index.ts"],
+  "exclude": ["node_modules", "dist", "src/adapters/cloudflare"],
   "compilerOptions": {
     "types": ["vite/client"],
     "jsx": "react-jsx",

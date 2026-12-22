@@ -1,21 +1,10 @@
-import { safeParse, type InferOutput } from "valibot";
+import { safeParse } from "valibot";
 import { createInput, secretId } from "../api.ts";
 import { readBody } from "./body.ts";
+import type { AppContext, Renderer, SecretStore } from "./contracts.ts";
+import { limits } from "./limits.ts";
 
-export type Action = "CREATE" | "FETCH";
-type MaybePromise<T> = T | Promise<T>;
-type View = { secret: string; iv: InferOutput<typeof createInput>["iv"]; viewsLeft: number };
-export type SecretRecord = View & { expiresAt: number };
-export interface Store {
-  getByName(id: string): {
-    create(record: SecretRecord): MaybePromise<void>;
-    consume(): MaybePromise<View | null>;
-  };
-}
-export type Renderer = { fetch(request: Request): MaybePromise<Response> };
-
-
-const security = {
+export const security = {
   "X-Content-Type-Options": "nosniff",
   "Strict-Transport-Security": "max-age=31536000",
 };
@@ -27,14 +16,14 @@ const headers = {
 };
 const empty = (status: number) => new Response(null, { status, headers });
 
-function rateLimited() {
+function rateLimited(seconds: number) {
   return new Response(null, {
     status: 429,
-    headers: { ...headers, "Retry-After": "60" },
+    headers: { ...headers, "Retry-After": String(seconds) },
   });
 }
 
-async function create(request: Request, namespace: Store) {
+async function create(request: Request, secrets: SecretStore) {
   const type = request.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
   if (type !== "application/json") return empty(415);
   const body = await readBody(request);
@@ -50,7 +39,7 @@ async function create(request: Request, namespace: Store) {
   const { encryptedSecret, iv, expireIn, allowedViews } = parsed.output;
   const expiresAt = Date.now() + (expireIn === -1 ? 86_400_000 : expireIn);
   const link = crypto.randomUUID();
-  await namespace.getByName(link).create({
+  await secrets.create(link, {
     secret: encryptedSecret,
     iv,
     expiresAt,
@@ -59,38 +48,32 @@ async function create(request: Request, namespace: Store) {
   return Response.json({ link }, { status: 201, headers });
 }
 
-export async function handle(
-  request: Request,
-  start: Renderer,
-  namespace: Store,
-  allowed: (action: Action) => MaybePromise<boolean>,
-  assets?: ReadonlyMap<string, Blob>,
-  secure = false,
-) {
+async function handle(request: Request, start: Renderer, context: AppContext) {
+  const { secure, secrets, allow } = context;
   const url = new URL(request.url);
   const path = url.pathname;
-  if (!secure && url.protocol !== "https:" && !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) {
+  if (!secure && !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) {
     if (request.method !== "GET") return empty(400);
     url.protocol = "https:";
     return new Response(null, { status: 308, headers: { ...headers, Location: url.href } });
   }
   if (path === "/api/create") {
     if (request.method !== "POST") return empty(405);
-    if (!(await allowed("CREATE"))) return rateLimited();
-    return create(request, namespace);
+    if (!(await allow("create"))) return rateLimited(limits.create.period);
+    return create(request, secrets);
   }
   const prefix = "/api/secret/";
   const uuid = path.slice(prefix.length);
   if (path.startsWith(prefix) && secretId.test(uuid)) {
     if (request.method !== "POST") return empty(405);
-    if (!(await allowed("FETCH"))) return rateLimited();
-    const result = await namespace.getByName(uuid).consume();
+    if (!(await allow("fetch"))) return rateLimited(limits.fetch.period);
+    const result = await secrets.consume(uuid);
     return result ? Response.json(result, { headers }) : empty(404);
   }
   if (path.startsWith("/api/")) return empty(404);
   if (request.method !== "GET") return empty(405);
-  const asset = assets?.get(path);
-  if (asset) return new Response(asset, { headers: security });
+  const asset = context.asset?.(path);
+  if (asset) return asset;
   if (path === "/")
     return new Response(null, {
       status: 303,
@@ -105,4 +88,10 @@ export async function handle(
   output.headers.set("Content-Security-Policy",
     "default-src 'self'; script-src 'self' 'nonce-" + nonce + "'; worker-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'");
   return output;
+}
+
+export function createApp(renderer: Renderer) {
+  return {
+    fetch: (request: Request, context: AppContext) => handle(request, renderer, context),
+  };
 }
