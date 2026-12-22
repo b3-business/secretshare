@@ -1,3 +1,4 @@
+import { encrypt, decrypt } from "../src/utils/crypt.ts";
 import { test } from "bun:test";
 import assert from "node:assert/strict";
 import { testApi, waitForRateWindow } from "./test-runtime.ts";
@@ -136,4 +137,42 @@ test("A rate-limited retrieval leaves the last view available to another client"
   for (let i = 0; i < 60; i++) check(await request(missing, { method: "POST" }), 404);
   check(await request(path, { method: "POST" }), 429);
   check(await request(path, { method: "POST", headers: { [clientHeader]: "192.0.2.42" } }), 200);
+});
+
+test("Concurrent retrieval respects the view limit and expired secrets are unavailable", async () => {
+  const { request: get } = await testApi();
+  const payload = await encrypt("test passphrase", "synthetic secret", "generated");
+  async function create(expireIn: number, allowedViews: number) {
+    const response = await get("/api/create", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...payload, expireIn, allowedViews }),
+    });
+    assert.equal(response.status, 201);
+    return "/api/secret/" + (await response.json()).link;
+  }
+  const consume = (path: string) => get(path, { method: "POST" });
+  const path = await create(-1, 2);
+  assert.equal((await get(path.slice(4))).status, 200);
+  assert.equal((await get(path, { method: "HEAD" })).status, 405);
+  const results = await Promise.all(Array.from({ length: 8 }, () => consume(path)));
+  assert.equal(results.filter((r) => r.status === 404).length, 6);
+  const views = [];
+  for (const response of results.filter((r) => r.ok)) {
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    const { secret, iv, viewsLeft } = await response.json();
+    assert.equal(
+      await decrypt(
+        secret,
+        new Uint8Array(Object.values(iv)),
+        "test passphrase",
+      ),
+      "synthetic secret",
+    );
+    views.push(viewsLeft);
+  }
+  assert.deepEqual(views.sort(), [0, 1]);
+  const expired = await create(50, 1);
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  assert.equal((await consume(expired)).status, 404);
 });

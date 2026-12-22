@@ -6,7 +6,12 @@ import SecretForm from "./SecretForm";
 export default function FetchSecret({ uuid }: { uuid: string }) {
   const { t } = usePageTranslation();
   const [hash, setHash] = useState<string>();
-  useEffect(() => setHash(window.location.hash), [uuid]);
+  useEffect(() => {
+    const sync = () => setHash(window.location.hash);
+    sync();
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, [uuid]);
   if (hash === undefined) return <title>{t("fetch") + " – SecretShare"}</title>;
   const encoded = new URLSearchParams(hash.slice(1)).get(
     "encryptionKey",
@@ -15,7 +20,10 @@ export default function FetchSecret({ uuid }: { uuid: string }) {
   try {
     if (encoded !== null) {
       key = atob(encoded);
-      if (!key) throw new Error();
+      // The legacy fragment wraps a 24-byte Base64 key in another Base64 layer.
+      if (btoa(key) !== encoded || !/^[A-Za-z0-9+/]{32}$/.test(key)) {
+        throw new Error();
+      }
     }
   } catch {
     return (
@@ -28,11 +36,15 @@ export default function FetchSecret({ uuid }: { uuid: string }) {
   }
   return (
     <SecretForm
+      key={uuid + hash}
       title={t("fetch")}
       action={t("fetch")}
       describedBy={key ? "views" : "views warning"}
       loading={t("loading")}
-      submit={(data) => submit(data, uuid, key)}
+      submit={(data) => {
+        if (window.location.hash !== hash) throw new Error();
+        return submit(data, uuid, key);
+      }}
     >
       {(field) => (
         <>

@@ -1,3 +1,5 @@
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { argon2Sync, createDecipheriv } from "node:crypto";
 import test, { type TestContext } from "node:test";
 import assert from "node:assert/strict";
@@ -16,10 +18,29 @@ declare global {
   }
 }
 
-async function fixture(t: TestContext, options: BrowserContextOptions = {}) {
+async function startServer(t: TestContext) {
+  if (process.env.TEST_RUNTIME === "bun") {
+    const child = spawn("./dist/secretshare", {
+      env: { PORT: "0", DATABASE_PATH: ":memory:" },
+      stdio: ["ignore", "pipe", "inherit"],
+    });
+    t.after(async () => {
+      if (child.exitCode !== null || child.signalCode !== null) return;
+      const closed = once(child, "close");
+      child.kill();
+      await closed;
+    });
+    for await (const chunk of child.stdout) return new URL(chunk.toString().trim()).origin;
+    throw new Error("Standalone server exited before announcing its URL");
+  }
   const runtime = localWorker();
   t.after(() => runtime.dispose());
   const { origin } = await runtime.ready;
+  return origin;
+}
+
+async function fixture(t: TestContext, options: BrowserContextOptions = {}) {
+  const origin = await startServer(t);
   const browser = await chromium.launch();
   t.after(() => browser.close());
   const context = await browser.newContext({ locale: "de-DE", ...options, serviceWorkers: "block" });
@@ -415,4 +436,32 @@ test("Browser language applies until a manual choice overrides it", async (t) =>
 test("Unsupported browser languages fall back to German", async (t) => {
   const { page } = await fixture(t, { locale: "fr-FR" });
   assert.equal(await page.getByLabel("Sprache").inputValue(), "de");
+});
+
+test("Truncated keys cost no view and correcting the fragment resets the form", async (t) => {
+  const { page, create, retrieve, checkRequests } = await fixture(t);
+  const link = await create();
+  const base = link.origin + link.pathname;
+  await page.goto(link.href.slice(0, -4));
+  const incomplete = page.getByRole("heading", { name: "Link unvollständig" });
+  await incomplete.waitFor();
+  assert.equal(await page.getByRole("button", { name: "Secret abrufen" }).count(), 0);
+  await page.goto(base);
+  const password = page.getByLabel("Passphrase", { exact: true });
+  await password.fill(wrong);
+  await page.goto(base + "#encryptionKey=" + btoa("!".repeat(32)));
+  await incomplete.waitFor();
+  await page.goto(base);
+  await password.waitFor();
+  await page.goto(link.href.slice(0, -1));
+  await incomplete.waitFor();
+  checkRequests(link, 0);
+  await page.goto(link.href);
+  await retrieve();
+  await page.getByText("Keine weiteren Abrufe möglich.").waitFor();
+  await page.goto(base);
+  await password.waitFor();
+  assert.equal(await password.inputValue(), "");
+  assert.equal(await page.getByText("Keine weiteren Abrufe möglich.").count(), 0);
+  checkRequests(link, 1);
 });

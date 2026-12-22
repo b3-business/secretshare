@@ -56,7 +56,7 @@ test("Decrypt existing links and reject incorrect passphrases", async () => {
   assert.equal(await decrypt(ciphertext, iv, "wrong passphrase"), false);
 });
 
-test("Worker round trip, concurrent views and expiry", async () => {
+test("Worker schedules and clears the expiry alarm", async () => {
   // Inspect alarm state only in the test runtime.
   const { runtime, request: get } = await testWorker(`
     Secret.prototype.fetch = async function () {
@@ -83,29 +83,6 @@ test("Worker round trip, concurrent views and expiry", async () => {
   assert.equal((await consume(single)).status, 200);
   assert.equal(await alarm(), null);
   assert.equal((await consume(single)).status, 404);
-  const path = await create(-1, 2);
-  assert.equal((await get(path.slice(4))).status, 200);
-  assert.equal((await get(path, { method: "HEAD" })).status, 405);
-  const results = await Promise.all(Array.from({ length: 8 }, () => consume(path)));
-  assert.equal(results.filter((r) => r.status === 404).length, 6);
-  const views = [];
-  for (const response of results.filter((r) => r.ok)) {
-    assert.equal(response.headers.get("cache-control"), "no-store");
-    const { secret, iv, viewsLeft } = await response.json();
-    assert.equal(
-      await decrypt(
-        secret,
-        new Uint8Array(Object.values(iv)),
-        "test passphrase",
-      ),
-      "synthetic secret",
-    );
-    views.push(viewsLeft);
-  }
-  assert.deepEqual(views.sort(), [0, 1]);
-  const expired = await create(50, 1);
-  await new Promise((resolve) => setTimeout(resolve, 150));
-  assert.equal((await consume(expired)).status, 404);
 });
 
 test("Per-IP limits separate create and retrieval attempts", async () => {

@@ -1,7 +1,12 @@
+import { closeSync, openSync } from "node:fs";
 import { Database } from "bun:sqlite";
 import type { SecretStore } from "../../server/contracts.ts";
 
 export function storage(path: string): SecretStore {
+  if (process.platform !== "win32" && path !== ":memory:") {
+    // Set permissions at creation, before SQLite writes any data.
+    closeSync(openSync(path, "a", 0o600));
+  }
   const db = new Database(path);
   db.exec(`
     PRAGMA secure_delete = ON;

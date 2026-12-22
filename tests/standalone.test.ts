@@ -1,6 +1,6 @@
 import { test } from "bun:test";
 import assert from "node:assert/strict";
-import { copyFileSync, mkdtempSync, rmSync } from "node:fs";
+import { copyFileSync, mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -23,6 +23,9 @@ test("isolated binary serves assets and persists a single atomic view across res
   let link = "";
   try {
     await run(async origin => {
+      if (process.platform !== "win32") {
+        assert.equal(statSync(join(cwd, "secretshare.sqlite")).mode & 0o777, 0o600);
+      }
       const page = await fetch(origin + "create");
       assert.equal(page.status, 200);
       const html = await page.text();
