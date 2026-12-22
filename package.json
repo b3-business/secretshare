@@ -1,0 +1,22 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "mkdir -p dist && cp static/*.ico static/*.svg dist && bun build client.tsx --outdir dist --minify && tailwindcss -i static/styles.css -o dist/styles.css --minify && node assets.mjs && cf build",
+    "test": "node --test test.mjs",
+    "dev": "bun run build && node local.mjs"
+  },
+  "dependencies": {
+    "@preact/signals": "1",
+    "preact": "10",
+    "tailwind-merge": "3"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "2",
+    "cf": "1",
+    "esbuild": "^0.28.2",
+    "miniflare": "4",
+    "tailwindcss": "3",
+    "vite": "^8.4.5"
+  }
+}

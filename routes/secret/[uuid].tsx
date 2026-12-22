@@ -1,9 +1,8 @@
-import { PageProps } from "$fresh/server.ts";
 import FetchSecret from "@/islands/FetchSecret.tsx";
 import Log from "@/islands/Log.tsx";
 
-export default function UUID(props: PageProps) {
-  const { uuid } = props.params;
+export default function UUID(props: { uuid: string }) {
+  const { uuid } = props;
   return (
     <main class="flex flex-col items-center justify-center w-full max-w-[90%] md:max-w-2xl gap-4 mx-auto">
       <h2 class="mt-6 text-2xl font-bold items-center flex flex-col">

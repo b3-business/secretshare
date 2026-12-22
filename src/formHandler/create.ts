@@ -43,14 +43,12 @@ export default async function onSubmit(
     }
   } else {
     // generate a random key
-    console.log("Generating random key...");
     encryptionKey = btoa(
       String.fromCharCode(...crypto.getRandomValues(new Uint8Array(24))),
     );
     generatedKey = true;
   }
 
-  console.log(`using encryption key: ${encryptionKey}`);
   const encryptedData = await encrypt(
     encryptionKey,
     secret,
@@ -108,6 +106,5 @@ export default async function onSubmit(
       text: "Datentypen konnten nicht validiert werden. Bitte versuchen Sie es erneut.",
       extraInfo: `Response: ${JSON.stringify(data)}`,
     };
-    console.error("Response data:", data);
   }
 }

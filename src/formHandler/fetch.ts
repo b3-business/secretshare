@@ -49,7 +49,6 @@ export default async function onSubmit(
       encryptionKey,
     ) || false;
   } else {
-    console.log("No encryption key found, using passphrase...");
     data.secret = await decrypt(
       data.secret,
       data.iv,

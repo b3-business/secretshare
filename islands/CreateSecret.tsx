@@ -20,7 +20,7 @@ export default function CreateSecret() {
           autocomplete="false"
           name="hidden"
           type="text"
-          style="display:none;"
+          class="hidden"
         />
         <textarea
           name="secret"

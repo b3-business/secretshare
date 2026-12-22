@@ -1,69 +1,88 @@
-# SecretShare
+# SecretShare on Cloudflare Workers
 
-# Demo
+This demo shares temporary messages. The German Preact UI runs in the browser.
+It uses the original AES-GCM format with a SHA-256-derived key. Generated
+keys travel in the URL fragment (`/secret/<uuid>#&encryptionKey=...`).
+Send custom passphrases separately. Use strong random passphrases because
+the existing derivation permits fast offline guesses. Anyone with the full
+generated link can read the message. Keep links out of logs and analytics.
 
-[Demo Here](https://secretshare.ebiko.me/)
+## Storage and view limits
 
+Deployed Workers persist encrypted records, as the Deno Deploy version
+did with Deno KV. Requests for the same link must agree on who gets the
+last view, even when they arrive simultaneously in different regions.
+Workers KV is eventually consistent, so two readers could both see one
+view remaining. A Durable Object serializes that decision per link.
 
-## Features
-- Share secrets/passwords via a simple web interface
-- configureable expiration time for each secret
+Each UUID selects one SQLite Durable Object via `ctx.exports.Secret`.
+It stores ciphertext, IV, deadline and remaining views. The synchronous
+read and decrement run together. The final permitted GET clears the record and cancels its expiry alarm
+before returning the ciphertext. Failed decryption and interrupted delivery still spend
+a view. Every read checks expiry even if the cleanup alarm runs late.
+Logical deletion does not guarantee immediate physical erasure from
+provider recovery history. Review [SQLite storage and recovery](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/)
+and [alarm retries](https://developers.cloudflare.com/durable-objects/api/alarms/).
 
-- secrets are encrypted using AES-GCM 256-bit
-- secrets are encrypted and decrypted in the browser
-- secrets are stored in memory only, nothing is stored on the server
+## Local checks
 
-## Info
+Use Node 24+ and Bun. Run from the repository root.
 
-SecretShare is a simple web application to share secrets or passwords with others.
-It stores all secrets in memory, thus it is not suitable for long-term storage.
-It is designed to be used for temporary sharing of secrets, such as passwords or sensitive information.
-
-The secrets are encrypted using AES-GCM with a randomly generated key. However you can also use a custom key to encrypt the secrets.
-If you do not provide a custom key, the application will generate a random key for you which will be added to the URL. 
-
-If a custom key is provided, the application will not store the key in the URL, but will use it to encrypt the secrets. This way you can share the key with the recipient via a different channel (e.g. email, chat, etc.).
-
-## disclaimer
-This project is not intended for production use. It is a simple demo application to showcase and is currently used for personal purposes only.
-The server is only temporary thus secrets will be lost when the server is scaled down or restarted.
-
-## Self-Hosting
-
-You can use the provided release binary file and run it on any server.
-I recommend running it within an ubuntu docker container or similar, with an nginx reverse proxy in front of it, so that the proxy can handle SSL termination and other features.
-
-Alternatively you can run the project locally using Deno, which is the runtime used to build this project.
-
-
-### Developer Usage
-
-Make sure to install Deno: https://deno.land/manual/getting_started/installation
-
-Then start the project:
-
-```
-deno task start
+```sh
+bun install --frozen-lockfile
+bun run build
+bun run test
+bun run dev
 ```
 
-This will watch the project directory and restart as necessary.
+Build bundles Preact and Tailwind into the Worker, then runs cf build.
+Tests use the built Worker in workerd through Miniflare and the client
+crypto module with synthetic data. Dev rebuilds once and prints a loopback
+URL. Restart after edits. Local Miniflare persistence is disabled.
+CI only builds and tests.
 
-### Compile
+- POST /api/create accepts JSON with encryptedSecret, iv, expireIn (ms,
+  negative defaults to one day) and allowedViews (positive integer).
+  The request limit is 64 KiB. Success returns 201 with a link UUID.
+- GET /api/secret/:uuid returns secret, iv and viewsLeft or 404.
+  Opening the page alone spends no view. Never use the API as a health check.
 
-To compile the project:
+## Deployment
 
-```bash
-deno task build # run first to generate deno fresh
-deno compile -A --include _fresh --include static --include deno.json main.ts
-deno compile -A --include deno.json --include _fresh --include static --target x86_64-unknown-linux-gnu main.ts
-```
+The Worker serves https://secretshare.bjesuiter.dev through the configured
+custom domain with workers.dev disabled. Use the Cloudflare account that
+owns bjesuiter.dev. For staging, change both the Worker name and domain.
+The legacy Deno hostname remains independent. The drain and rollback steps
+below apply only if moving that hostname to this Worker.
 
-### Debug Secret
+## Rollout checklist
 
-Use this debug secret when developing locally.
-```
-/secret/0000#&encryptionKey=OTBXU3IzWHFIN1B1QXNoNi94aE42dz09
-```
-[Live Demo](https://secretshare.ebiko.me/secret/0000#&encryptionKey=OTBXU3IzWHFIN1B1QXNoNi94aE42dz09)
-
-Warning: This Live demo is only short lived and is load balanced across multiple instances, thus the secret may not be available at all times. It is only intended for testing and development purposes.
+1. Confirm account, zone, billing limits and retention policy. Record
+   the existing DNS target, TTL and Deno deployment. Keep the old service
+   available. Check access logs, tracing and cache rules for URL or body
+   capture. Disable request logging and caching for sensitive routes.
+2. Use a separate staging Worker name and namespace first. Authenticate
+   the project cf CLI, run the build and checks above and inspect the
+   deployment plan. The [cf configuration](https://developers.cloudflare.com/cf/projects/cloudflare-config/)
+   declares the SQLite class Secret. Verify the new class migration and
+   same-Worker namespace before applying with `bun run cf deploy`.
+   No external KV, D1, encryption key or manual service binding is needed.
+   Preserve the Worker and class names across subsequent releases.
+3. On staging, verify HTTPS, both key modes, clipboard, concurrent reads,
+   expiry and no cache hits using synthetic links. Inspect requests for
+   accidental plaintext or key transmission. Avoid real links.
+4. Freeze old POSTs while leaving Deno reads available. Inspect remaining
+   deadlines and counts privately without performing GETs. Custom deadlines
+   can exceed one day. Wait for all live links to drain. This Worker has
+   no importer or fallback. If waiting is impractical, postpone cutover
+   until a separately reviewed migration or legacy routing plan exists.
+   Never serve independent copies of a live record from both stores.
+5. Deploy the approved production build and attach the original hostname
+   as a Workers Custom Domain in the active Cloudflare zone. Resolve any
+   conflicting DNS record during the maintenance window. Verify DNS, TLS
+   and routing before reopening writes. Keep old writes frozen through
+   DNS propagation. Restrict alternate workers.dev and preview endpoints.
+6. Before new writes, rollback can restore the recorded DNS and Deno
+   service. After writes, roll back code against the same namespace or
+   drain new links first. Switching stores strands outstanding links.
+   Retire Deno data separately under the approved retention policy.
