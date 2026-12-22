@@ -274,7 +274,7 @@ No external KV, D1 or manual service binding is needed.
 
 On staging, check HTTPS, both key modes, clipboard access, concurrent
 reads, expiry and cache bypass with synthetic links. Deploy an approved
-build with `bun run cf deploy`. Verify DNS, TLS and routing afterward.
+build with `bun run deploy:cloudflare`. Verify DNS, TLS and routing afterward.
 
 Roll back code against the same namespace to preserve outstanding links.
 If moving a hostname from a different store, freeze old writes and keep

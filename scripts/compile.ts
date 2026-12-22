@@ -11,4 +11,15 @@ await Bun.write("dist/main.ts", `
   ${imports.join("\n")}
   serve(start, new Map([${entries.join(",")}]));
 `);
-await $`bun build --compile dist/main.ts --outfile dist/secretshare`;
+
+if (Bun.argv.includes("--all")) {
+  for (const os of ["linux", "darwin", "windows"]) {
+    for (const arch of ["x64", "arm64"]) {
+      const target = `bun-${os}-${arch}`;
+      const outfile = `dist/release/secretshare-${os}-${arch}${os === "windows" ? ".exe" : ""}`;
+      await $`bun build --compile --target=${target} dist/main.ts --outfile ${outfile}`;
+    }
+  }
+} else {
+  await $`bun build --compile dist/main.ts --outfile dist/secretshare`;
+}
