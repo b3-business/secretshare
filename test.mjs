@@ -15,7 +15,10 @@ test("Start renders pages and serves assets with a fresh script nonce", async (t
   const nonce = policy.match(/'nonce-([^']+)'/)[1];
   assert.match(policy, /form-action 'none'/);
   const html = await create.text();
-  assert.match(html, /Secret teilen/);
+  assert.match(html, /<title>Secret teilen – SecretShare<\/title>/);
+  assert.match(html, /<textarea[^>]*aria-describedby="size"/);
+  assert.match(html, /<small id="size">Bis zu etwa 48 KB/);
+  assert.match(html, /<span[^>]*role="status"/);
   assert.match(html, /<fieldset[^>]* disabled/);
   assert.match(html, /<button[^>]*type="submit"[^>]* disabled/);
   const scripts = html.match(/<script[^>]*>/g);
@@ -30,10 +33,10 @@ test("Start renders pages and serves assets with a fresh script nonce", async (t
   const secret = await get("/secret/example");
   assert.equal(secret.status, 200);
   assert.ok(!secret.headers.get("content-security-policy").includes(nonce));
-  await secret.body.cancel();
+  assert.match(await secret.text(), /<title>Secret abrufen – SecretShare<\/title>/);
   const missing = await get("/missing");
   assert.equal(missing.status, 404);
-  assert.match(await missing.text(), /Seite nicht gefunden/);
+  assert.match(await missing.text(), /<title>Seite nicht gefunden – SecretShare<\/title>/);
 });
 
 test("Worker round trip, concurrent views and expiry", async (t) => {

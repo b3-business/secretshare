@@ -9,7 +9,7 @@ export default async function onSubmit(
   encryptionKey: string | null,
 ): Promise<FormResult> {
   if (!secretId.test(uuid)) {
-    return { type: "error", text: "Der Link ist ungültig." };
+    return { type: "error", terminal: true, text: "Der Link ist ungültig." };
   }
   const response = await fetch(`/api/secret/${uuid}`, {
     method: "POST",
@@ -19,6 +19,7 @@ export default async function onSubmit(
   if (response.status === 404) {
     return {
       type: "error",
+      terminal: true,
       text: "Der Link ist ungültig, abgelaufen oder aufgebraucht. Bitte um einen neuen Link.",
     };
   }
@@ -38,7 +39,9 @@ export default async function onSubmit(
   if (!secret) {
     return {
       type: "error",
-      text: `Entschlüsselung fehlgeschlagen. Prüfe ${encryptionKey ? "den Link" : "die Passphrase"}. ${remaining}`,
+      terminal: data.viewsLeft === 0,
+      field: encryptionKey ? undefined : "passphrase",
+      text: `Entschlüsselung fehlgeschlagen. ${remaining} ${data.viewsLeft === 0 ? "Bitte um einen neuen Link." : encryptionKey ? "Prüfe den Link." : "Prüfe die Passphrase."}`,
     };
   }
   return { type: "secretFetch", secret, extraInfo: remaining };

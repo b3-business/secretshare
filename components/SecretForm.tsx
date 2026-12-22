@@ -1,15 +1,25 @@
 import { useState, useRef, useEffect, type ReactNode } from "react";
-import type { FormResult } from "@/src/formHandler/result";
+import type { FieldName, FormResult } from "@/src/formHandler/result";
 
 type Submit = (data: FormData) => Promise<FormResult>;
 
+type Field = (name: FieldName, hint?: string) => {
+  name: FieldName;
+  "aria-invalid": boolean | undefined;
+  "aria-describedby": string | undefined;
+};
+
 export default function SecretForm({
   children,
+  title,
+  describedBy,
   submit,
   action,
   loading,
 }: {
-  children: ReactNode;
+  children: (field: Field) => ReactNode;
+  title: string;
+  describedBy?: string;
   submit: Submit;
   action: string;
   loading: string;
@@ -20,10 +30,34 @@ export default function SecretForm({
   const [busy, setBusy] = useState(false);
   const [msg, setMessage] = useState<FormResult>();
   const error = msg?.type === "error" ? msg.text : null;
+  const invalid = msg?.type === "error" ? msg.field : undefined;
+  const form = useRef<HTMLFormElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const field: Field = (name, hint) => {
+    const failed = invalid === name || (invalid === "h" && name === "m");
+    return {
+      name,
+      "aria-invalid": failed || undefined,
+      "aria-describedby": failed ? ["form-error", hint].filter(Boolean).join(" ") : hint,
+    };
+  };
   const alert = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
-    if (error) alert.current?.focus();
-  }, [msg]);
+    if (!error) return;
+    const target = invalid && form.current?.elements.namedItem(invalid);
+    if (target instanceof HTMLElement) target.focus();
+    else alert.current?.focus();
+  }, [msg, error, invalid]);
+  if (msg?.type === "error" && msg.terminal) {
+    return (
+      <main>
+        <title>Secret nicht verfügbar – SecretShare</title>
+        <h1>Secret nicht verfügbar</h1>
+        <p ref={alert} tabIndex={-1} role="alert">{msg.text}</p>
+        <a href="/create">Neues Secret erstellen</a>
+      </main>
+    );
+  }
   if (msg?.type === "secretCreate" || msg?.type === "secretFetch") {
     const created = msg.type === "secretCreate";
     return (
@@ -36,12 +70,17 @@ export default function SecretForm({
   }
   return (
     <main>
+      <title>{title + " – SecretShare"}</title>
+      <h1>{title}</h1>
       <form
+        ref={form}
+        onChange={() => { if (invalid) setMessage(undefined); }}
         method="post"
         autoComplete="off"
         onSubmit={async (e) => {
           e.preventDefault();
-          if (busy) return;
+          if (!hydrated || busy) return;
+          button.current?.focus();
           setBusy(true);
           setMessage(undefined);
           try {
@@ -58,13 +97,20 @@ export default function SecretForm({
           }
         }}
       >
-        <fieldset disabled={!hydrated || busy}>{children}</fieldset>
+        <fieldset disabled={!hydrated || busy}>{children(field)}</fieldset>
         {error && (
-          <p ref={alert} tabIndex={-1} role="alert">
+          <p id="form-error" ref={alert} tabIndex={-1} role="alert">
             {error}
           </p>
         )}
-        <button type="submit" disabled={!hydrated || busy}>
+        <span className="sr-only" role="status">{busy ? loading : ""}</span>
+        <button
+          ref={button}
+          type="submit"
+          disabled={!hydrated}
+          aria-disabled={busy}
+          aria-describedby={describedBy}
+        >
           {busy ? loading : action}
         </button>
       </form>
@@ -82,14 +128,17 @@ function Result({
   info?: string;
 }) {
   const title = useRef<HTMLHeadingElement>(null);
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState({ text: "", sequence: 0 });
+  function announce(text: string) {
+    setStatus((previous) => ({ text, sequence: previous.sequence + 1 }));
+  }
   const name = link ? "Link" : "Secret";
   async function copy() {
     try {
       await navigator.clipboard.writeText(value);
-      setStatus(name + " kopiert.");
+      announce(name + " kopiert.");
     } catch {
-      setStatus(
+      announce(
         "Kopieren blockiert. Markiere den Text und kopiere ihn manuell.",
       );
     }
@@ -100,6 +149,7 @@ function Result({
   }, []);
   return (
     <main>
+      <title>{link ? "Link erstellt – SecretShare" : "Secret entschlüsselt – SecretShare"}</title>
       <h1 ref={title} tabIndex={-1}>
         {link ? "Link erstellt" : "Secret entschlüsselt"}
       </h1>
@@ -115,7 +165,7 @@ function Result({
         />
       </label>
       <button onClick={copy}>{name} kopieren</button>
-      <p role="status">{status}</p>
+      <p role="status"><span key={status.sequence}>{status.text}</span></p>
       {link && (
         <a href={value} target="_blank" rel="noreferrer">
           Link öffnen (neuer Tab)

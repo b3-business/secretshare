@@ -62,7 +62,7 @@ input:not([type="checkbox"]) {
   display: block;
   width: 100%;
   margin-top: 7px;
-  border: 1px solid #859fa9;
+  border: 1px solid #718894;
   border-radius: 9px;
   padding: 10px 12px;
   background: #fbfdfd;
@@ -108,7 +108,8 @@ button {
 button:hover {
   background: color-mix(in oklch, theme("colors.primary") 84%, white);
 }
-button:disabled {
+button:disabled,
+button[aria-disabled="true"] {
   opacity: 0.7;
   cursor: wait;
 }

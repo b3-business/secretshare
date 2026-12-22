@@ -11,6 +11,7 @@ export default async function onSubmit(
   if (!secret || secret.length < 1) {
     return {
       type: "error",
+      field: "secret",
       text: "Gib ein Secret ein.",
     };
   }
@@ -28,12 +29,14 @@ export default async function onSubmit(
   ) {
     return {
       type: "error",
+      field: "h",
       text: "Wähle eine gültige Dauer zwischen einer Minute und 365 Tagen.",
     };
   }
   if (new TextEncoder().encode(secret).length > (65000 / 4) * 3 - 16) {
     return {
       type: "error",
+      field: "secret",
       text: "Das Secret ist zu groß. Kürze es auf weniger als 48 KB.",
     };
   }
@@ -45,6 +48,7 @@ export default async function onSubmit(
     if (!encryptionKey) {
       return {
         type: "error",
+        field: "passphrase",
         text: "Gib eine Passphrase ein.",
       };
     }
@@ -70,6 +74,7 @@ export default async function onSubmit(
   if (!Number.isInteger(allowedViews) || allowedViews < 1 || allowedViews > MAX_VIEWS) {
     return {
       type: "error",
+      field: "viewCount",
       text: "Wähle zwischen 1 und 10.000 Abrufen.",
     };
   }

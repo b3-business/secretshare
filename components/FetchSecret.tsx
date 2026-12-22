@@ -5,7 +5,7 @@ import SecretForm from "./SecretForm";
 export default function FetchSecret({ uuid }: { uuid: string }) {
   const [hash, setHash] = useState<string>();
   useEffect(() => setHash(window.location.hash), [uuid]);
-  if (hash === undefined) return null;
+  if (hash === undefined) return <title>Secret abrufen – SecretShare</title>;
   const encoded = new URLSearchParams(hash.slice(1)).get(
     "encryptionKey",
   );
@@ -18,6 +18,7 @@ export default function FetchSecret({ uuid }: { uuid: string }) {
   } catch {
     return (
       <main>
+        <title>Link unvollständig – SecretShare</title>
         <h1>Link unvollständig</h1>
         <p>Bitte die Absenderin oder den Absender um den vollständigen Link.</p>
       </main>
@@ -25,27 +26,32 @@ export default function FetchSecret({ uuid }: { uuid: string }) {
   }
   return (
     <SecretForm
+      title="Secret abrufen"
       action="Secret abrufen"
+      describedBy={key ? "views" : "views warning"}
       loading="Wird abgerufen …"
       submit={(data) => submit(data, uuid, key)}
     >
-      <h1>Secret abrufen</h1>
-      <p>
-        Erst wenn du auf „Secret abrufen“ drückst, zählt ein Abruf. Beim letzten
-        Abruf wird das Secret auf dem Server gelöscht.
-      </p>
-      {!key && (
+      {(field) => (
         <>
-          <label>
-            Passphrase
-            <input
-              required
-              type="password"
-              name="passphrase"
-              autoComplete="off"
-            />
-          </label>
-          <small>Auch eine falsche Passphrase verbraucht einen Abruf.</small>
+          <p id="views">
+            Erst wenn du auf „Secret abrufen“ drückst, zählt ein Abruf. Beim letzten
+            Abruf wird das Secret auf dem Server gelöscht.
+          </p>
+          {!key && (
+            <>
+              <label>
+                Passphrase
+                <input
+                  required
+                  type="password"
+                  {...field("passphrase", "warning")}
+                  autoComplete="off"
+                />
+              </label>
+              <small id="warning">Auch eine falsche Passphrase verbraucht einen Abruf.</small>
+            </>
+          )}
         </>
       )}
     </SecretForm>
