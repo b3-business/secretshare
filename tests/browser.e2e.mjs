@@ -8,13 +8,13 @@ const secret = "synthetic-message-93b1";
 const passphrase = "synthetic-passphrase-41cf";
 const wrong = "synthetic-wrong-82ac";
 
-async function fixture(t) {
+async function fixture(t, options = {}) {
   const runtime = localWorker();
   t.after(() => runtime.dispose());
   const { origin } = await runtime.ready;
   const browser = await chromium.launch();
   t.after(() => browser.close());
-  const context = await browser.newContext({ serviceWorkers: "block" });
+  const context = await browser.newContext({ ...options, serviceWorkers: "block" });
   context.setDefaultTimeout(10000);
   const requests = [];
   await context.route("**/*", async (route) => {
@@ -124,6 +124,8 @@ test("Generated link decrypts once and then shows the exhausted-link error", asy
   });
   const link = await create();
   assert.deepEqual(await page.evaluate(() => window.copies), [link.href]);
+  await page.getByText("Link kopiert.").waitFor();
+  await checkResponsiveLayout(page, "copy success");
   await checkBackLink(page);
   const copy = page.getByRole("button", { name: "Link kopieren", exact: true });
   assert.ok(await copy.locator("svg").isVisible());
@@ -245,4 +247,102 @@ test("Blocked clipboard leaves the link masked and allows manual reveal", async 
   await page.getByRole("button", { name: "Link anzeigen" }).press("Enter");
   await page.getByText(/Markiere den Text/).waitFor();
   assert.match(await page.getByRole("textbox", { name: "Link", exact: true }).inputValue(), /#&encryptionKey=/);
+});
+
+async function checkResponsiveLayout(page, state) {
+  for (const width of [1440, 768, 501, 500, 414, 390, 375, 366, 365, 320, 300]) {
+    await page.setViewportSize({ width, height: 720 });
+    const problems = await page.evaluate((width) => {
+      const issues = [];
+      const root = document.documentElement;
+      if (root.clientWidth !== width || root.scrollWidth > width) issues.push("viewport");
+      const main = document.querySelector("main").getBoundingClientRect();
+      if (document.querySelector("footer").getBoundingClientRect().top < main.bottom) {
+        issues.push("footer overlaps card");
+      }
+      for (const el of document.querySelectorAll("header a, main > *, input, select, textarea, button, main a, footer > *")) {
+        const rect = el.getBoundingClientRect();
+        const inside = el.closest("main");
+        if (rect.left < (inside ? main.left : 0) || rect.right > (inside ? main.right : width)) {
+          issues.push(el.tagName + " outside container");
+        }
+        if (!el.matches("input") && el.scrollWidth > el.clientWidth + 1) {
+          issues.push(el.tagName + " horizontal overflow");
+        }
+        if (el.matches("button, a, select, input:not([type=checkbox])") && rect.height < 44) {
+          issues.push(el.tagName + " small target");
+        }
+      }
+      for (const pair of document.querySelectorAll(".pair")) {
+        const [a, b] = Array.from(pair.children, el => el.getBoundingClientRect());
+        if (width < 366 ? a.bottom > b.top : a.right > b.left || a.top !== b.top) {
+          issues.push("field alignment");
+        }
+      }
+      const link = document.querySelector(".link-field textarea");
+      if (link) {
+        if (link.scrollHeight > link.clientHeight + 1) issues.push("link clipped");
+        const field = link.parentElement.getBoundingClientRect();
+        const eye = link.nextElementSibling.getBoundingClientRect();
+        if (eye.left < link.getBoundingClientRect().right + 6 ||
+            eye.right + 16 > field.right || eye.top < field.top || eye.bottom > field.bottom) {
+          issues.push("visibility toggle overlaps text or escapes field");
+        }
+      }
+      return issues;
+    }, width);
+    assert.deepEqual(problems, [], state + " at " + width + "px: " + problems.join(", "));
+  }
+}
+
+test("Responsive layout from 300px through desktop with touch and keyboard", async (t) => {
+  const { page, origin, retrieve } = await fixture(t, {
+    isMobile: true, hasTouch: true, viewport: { width: 300, height: 640 },
+  });
+  const longSecret = secret.repeat(100);
+  await page.getByLabel("Secret", { exact: true }).fill(longSecret);
+  await checkResponsiveLayout(page, "create");
+  await page.getByLabel("Gültig für").selectOption("custom");
+  const checkbox = page.getByRole("checkbox");
+  await checkbox.tap();
+  await page.locator("input[type=password]").fill(passphrase.repeat(5));
+  await page.getByLabel("Minuten").fill("0");
+  const submit = page.getByRole("button", { name: "Link erstellen" });
+  await submit.press("Enter");
+  await page.getByRole("alert").waitFor();
+  assert.ok(await page.getByLabel("Stunden", { exact: true }).evaluate(el => el.matches(":focus-visible")));
+  await checkResponsiveLayout(page, "optional fields and validation");
+  await page.getByLabel("Minuten").fill("30");
+  await checkbox.tap();
+  await page.evaluate(() => Object.defineProperty(navigator, "clipboard", { value: undefined }));
+  await submit.tap();
+  await page.getByText(/Blende den Link ein/).waitFor();
+  await checkResponsiveLayout(page, "masked link and copy hint");
+  await checkBackLink(page);
+  await page.getByRole("button", { name: "Link anzeigen" }).tap();
+  await page.getByText(/Markiere den Text/).waitFor();
+  await checkResponsiveLayout(page, "visible link and copy hint");
+  const url = await page.getByLabel("Link", { exact: true }).inputValue();
+  await page.goto(url);
+  await page.getByRole("button", { name: "Secret abrufen" }).waitFor();
+  await checkResponsiveLayout(page, "retrieve");
+  await retrieve();
+  assert.equal(await page.locator("#result-value").inputValue(), longSecret);
+  await checkResponsiveLayout(page, "long result");
+  await page.reload();
+  await retrieve();
+  await page.getByRole("alert").waitFor();
+  await checkResponsiveLayout(page, "exhausted link");
+  await page.goto(url.split("#")[0]);
+  await page.getByLabel("Passphrase", { exact: true }).waitFor();
+  await checkResponsiveLayout(page, "passphrase");
+  await page.goto(origin + "/secret/00000000-0000-4000-8000-000000000000#encryptionKey=!");
+  await page.getByRole("heading", { name: "Link unvollständig" }).waitFor();
+  await checkResponsiveLayout(page, "incomplete link");
+  await page.goto(origin + "/missing");
+  await page.getByRole("heading", { name: "Seite nicht gefunden" }).waitFor();
+  await checkResponsiveLayout(page, "404");
+  await checkBackLink(page);
+  await page.getByRole("link", { name: "Neues Secret erstellen" }).tap();
+  await page.waitForURL(origin + "/create");
 });

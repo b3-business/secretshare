@@ -7,7 +7,8 @@ body {
   font:
     16px/1.5 system-ui,
     sans-serif;
-  padding: 0 16px;
+  padding: 0 10px;
+  overflow-wrap: anywhere;
 }
 header,
 main {
@@ -15,7 +16,7 @@ main {
   margin: auto;
 }
 header {
-  padding: 32px 0 22px;
+  padding: 14px 0;
 }
 header a {
   display: inline-flex;
@@ -79,8 +80,15 @@ textarea::placeholder {
 }
 .pair {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.pair label {
+  font-size: 14px;
+}
+.pair input,
+.pair select {
+  font-size: 16px;
+  padding-inline: 6px;
 }
 .check {
   display: flex;
@@ -122,6 +130,8 @@ button:hover {
 .link-field textarea {
   margin-top: 0;
   min-width: 0;
+  field-sizing: content;
+  min-height: calc(5lh + 20px);
   border: 0;
   background: transparent;
   resize: none;
@@ -152,6 +162,7 @@ a {
 }
 main a {
   margin-top: 18px;
+  min-height: 44px;
 }
 :focus-visible {
   outline: 3px solid theme("colors.primary-dark");
@@ -167,28 +178,27 @@ main a {
   color: theme("colors.primary-dark");
   font-weight: 600;
 }
-@media (max-width: 500px) {
-  header {
-    padding: 14px 0;
-  }
-  body {
-    padding: 0 10px;
-  }
+@media (min-width: 366px) {
   .pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
   }
+}
+@media (min-width: 501px) {
+  body {
+    padding: 0 16px;
+  }
+  header {
+    padding: 32px 0 22px;
+  }
+  .pair {
+    gap: 16px;
+  }
   .pair label {
-    font-size: 14px;
+    font-size: inherit;
   }
   .pair input,
   .pair select {
-    font-size: 16px;
-    padding-inline: 6px;
-  }
-}
-@media (max-width: 365px) {
-  .pair {
-    grid-template-columns: 1fr;
-    gap: 0;
+    padding-inline: 12px;
   }
 }
