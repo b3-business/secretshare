@@ -1,5 +1,5 @@
 {
   "$schema": "./node_modules/knip/schema.json",
-  "entry": ["src/utils/crypt.ts"],
+  "entry": ["local.mjs"],
   "includeEntryExports": true
 }

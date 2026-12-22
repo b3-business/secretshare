@@ -1,8 +1,7 @@
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { localWorker } from "./local.mjs";
-import { build } from "esbuild";
+import { encrypt, decrypt } from "./src/utils/crypt.ts";
 
 test("Start renders pages and serves assets with a fresh script nonce", async (t) => {
   const runtime = localWorker();
@@ -39,30 +38,21 @@ test("Start renders pages and serves assets with a fresh script nonce", async (t
   assert.match(await missing.text(), /<title>Seite nicht gefunden – SecretShare<\/title>/);
 });
 
+test("Decrypt existing links and reject incorrect passphrases", async () => {
+  // Captured with the previous client using synthetic data.
+  const ciphertext = "4W0Xy/B8apgK5S5yKi+2tM8f5KyzJVUxW18U4/6FPN4nBITUtg==";
+  const iv = new Uint8Array([4, 90, 0, 12, 145, 204, 215, 241, 93, 169, 136, 130]);
+  assert.equal(await decrypt(ciphertext, iv, "test passphrase"), "synthetic secret 🔑");
+  assert.equal(await decrypt(ciphertext, iv, "wrong passphrase"), false);
+});
+
 test("Worker round trip, concurrent views and expiry", async (t) => {
-  const bundle = await build({
-    entryPoints: ["src/utils/crypt.ts"],
-    bundle: true,
-    write: false,
-    format: "esm",
-  });
-  const { encrypt, decrypt } = await import(
-    "data:text/javascript;base64," +
-      Buffer.from(bundle.outputFiles[0].contents).toString("base64")
-  );
   // Inspect alarm state only in the test runtime.
-  const script = readFileSync(
-    ".cloudflare/output/v1/workers/default/bundle/index.js",
-    "utf8",
-  );
-  const runtime = localWorker(
-    script +
-      `
+  const runtime = localWorker(`
     Secret.prototype.fetch = async function () {
       return Response.json(await this.ctx.storage.getAlarm());
     };
-  `,
-  );
+  `);
   t.after(() => runtime.dispose());
   const get = (path, options) =>
     runtime.dispatchFetch("https://example.test" + path, options);

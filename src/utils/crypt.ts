@@ -1,89 +1,38 @@
-export async function encrypt(key: string, secret: string) {
-  const passphraseHash = new Uint8Array(
-    await crypto.subtle.digest(
-      "SHA-256",
-      new TextEncoder().encode(key),
-    ),
-  );
-  if (!key || key.length < 1) {
-    return;
-  }
-  const iv = crypto.getRandomValues(new Uint8Array(12)); // AES-GCM requires a 12-byte IV
+const encoder = new TextEncoder();
 
-  const encryptedRaw = await crypto.subtle.encrypt(
-    {
-      name: "AES-GCM",
-      iv: iv,
-    },
-    await crypto.subtle.importKey(
-      "raw",
-      passphraseHash,
-      "AES-GCM",
-      false,
-      ["encrypt"],
-    ),
-    new TextEncoder().encode(secret),
+async function importKey(passphrase: string, usage: "encrypt" | "decrypt") {
+  // Existing links use the raw SHA-256 digest as the AES key.
+  const hash = await crypto.subtle.digest("SHA-256", encoder.encode(passphrase));
+  return crypto.subtle.importKey("raw", hash, "AES-GCM", false, [usage]);
+}
+
+export async function encrypt(passphrase: string, secret: string) {
+  if (!passphrase) return;
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ciphertext = await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv },
+    await importKey(passphrase, "encrypt"),
+    encoder.encode(secret),
   );
-  const encryptedSecret = btoa(
-    String.fromCharCode(...new Uint8Array(encryptedRaw)),
-  );
+  const encryptedSecret = btoa(String.fromCharCode(...new Uint8Array(ciphertext)));
   return { encryptedSecret, iv };
 }
 
 export async function decrypt(
   encryptedSecret: string,
   iv: Uint8Array<ArrayBuffer>,
-  key: string,
+  passphrase: string,
 ) {
-  if (!key || key.length < 1) {
-    return;
-  }
-
-  // hash passphrase to create a 256 bit Uint8Array functioning as key
-  const passphraseHash = new Uint8Array(
-    await crypto.subtle.digest(
-      "SHA-256",
-      new TextEncoder().encode(key),
-    ),
-  );
-
-  const decryptKey = await crypto.subtle.importKey(
-    "raw",
-    passphraseHash,
-    "AES-GCM",
-    false,
-    ["decrypt"],
-  ).catch(() => {
-    return;
-  });
-
-  if (!decryptKey) {
-    return;
-  }
-
-  // secret from base64 to Uint8Array
-  const b64 = atob(encryptedSecret);
-  const secret = new Uint8Array(b64.length);
-  for (let i = 0; i < b64.length; i++) {
-    secret[i] = b64.charCodeAt(i);
-  }
-
-  let isError = false;
-  const decryptedRaw = await crypto.subtle.decrypt(
-    {
-      name: "AES-GCM",
-      iv: iv,
-    },
-    decryptKey,
-    secret,
-  ).catch(() => {
-    isError = true;
-  });
-
-  if (!decryptedRaw || isError) {
+  if (!passphrase) return;
+  const ciphertext = Uint8Array.from(atob(encryptedSecret), (byte) => byte.charCodeAt(0));
+  try {
+    const plaintext = await crypto.subtle.decrypt(
+      { name: "AES-GCM", iv },
+      await importKey(passphrase, "decrypt"),
+      ciphertext,
+    );
+    return new TextDecoder().decode(plaintext);
+  } catch {
     return false;
   }
-
-  const decryptedSecret = new TextDecoder().decode(decryptedRaw);
-  return decryptedSecret;
 }

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { MAX_DAYS, MAX_SECRET_KB, MAX_VIEWS } from "@/src/api";
 import submit from "@/src/formHandler/create";
 import SecretForm from "./SecretForm";
 
@@ -27,7 +28,7 @@ export default function CreateSecret() {
               placeholder="Passwort, Token oder Nachricht"
             />
           </label>
-          <small id="size">Bis zu etwa 48 KB</small>
+          <small id="size">{`Bis zu etwa ${MAX_SECRET_KB} KB`}</small>
           <div className="pair">
             <label>
               Gültig für
@@ -48,7 +49,7 @@ export default function CreateSecret() {
                 {...field("viewCount", "limits")}
                 type="number"
                 min="1"
-                max="10000"
+                max={MAX_VIEWS}
                 defaultValue="1"
                 required
               />
@@ -58,7 +59,7 @@ export default function CreateSecret() {
             <div className="pair">
               <label>
                 Stunden
-                <input {...field("h")} type="number" max="8760" min="0" defaultValue="0" />
+                <input {...field("h")} type="number" max={MAX_DAYS * 24} min="0" defaultValue="0" />
               </label>
               <label>
                 Minuten

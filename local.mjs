@@ -1,25 +1,31 @@
-import { globSync } from "node:fs";
+import { globSync, readFileSync } from "node:fs";
 import { Miniflare } from "miniflare";
 import { pathToFileURL } from "node:url";
 
 const output = ".cloudflare/output/v1/workers/default";
 const bundle = output + "/bundle";
 
-export function localWorker(entrySource) {
-  const modules = ["index.js", ...globSync("assets/*.js", { cwd: bundle })]
-    .map((file) => ({
-      type: "ESModule",
-      path: bundle + "/" + file,
-      contents: file === "index.js" ? entrySource : undefined,
-    }));
+export function localWorker(entrySuffix = "") {
+  const config = JSON.parse(readFileSync(output + "/worker.config.json", "utf8"));
+  const entry = config.manifest.mainModule;
+  const modules = [entry, ...globSync("assets/*.js", { cwd: bundle })].map((file) => {
+    const path = bundle + "/" + file;
+    const module = { type: "ESModule", path };
+    if (file === entry && entrySuffix) {
+      module.contents = readFileSync(path, "utf8") + entrySuffix;
+    }
+    return module;
+  });
   return new Miniflare({
     host: "127.0.0.1",
     modules,
     modulesRoot: bundle,
     assets: { directory: output + "/assets", routerConfig: { has_user_worker: true } },
-    compatibilityFlags: ["nodejs_compat"],
-    compatibilityDate: "2026-07-01",
-    durableObjects: { SECRET: { className: "Secret", useSQLite: true } },
+    compatibilityFlags: config.compatibilityFlags,
+    compatibilityDate: config.compatibilityDate,
+    durableObjects: {
+      SECRET: { className: "Secret", useSQLite: config.exports.Secret.storage === "sqlite" },
+    },
     durableObjectsPersist: false,
   });
 }

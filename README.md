@@ -59,13 +59,16 @@ does not persist across restarts.
 - Vite builds the client and server bundles, processes Tailwind CSS via
   PostCSS and copies `public/` into the Worker assets directory.
 - `local.mjs` starts Miniflare and also provides the runtime for
-  `test.mjs`. The test bundles `src/utils/crypt.ts` separately with esbuild
-  and exercises the Worker with synthetic data.
+  `test.mjs`. It reads the entry module, compatibility settings and SQLite
+  storage mode from the built Worker configuration. Node imports
+  `src/utils/crypt.ts` directly to test existing links and new round trips
+  with synthetic data.
 
-Knip discovers the Node scripts through `package.json` and the Worker
+Knip treats `local.mjs` as a development entry point. It discovers tests
+through `package.json` and the Worker
 through the Cloudflare configuration. Its Vite integration discovers the
-Start router and route tree. `knip.json` also lists the test's esbuild entry
-point. Run `bun run knip --debug` to inspect discovery after build changes.
+Start router and route tree. Run `bun run knip --debug` to inspect
+discovery after build changes.
 
 ## HTTP API
 

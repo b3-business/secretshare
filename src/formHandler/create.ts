@@ -1,5 +1,12 @@
 import { safeParse } from "valibot";
-import { MAX_DURATION, MAX_VIEWS, linkResponse } from "@/src/api.ts";
+import {
+  MAX_DAYS,
+  MAX_DURATION,
+  MAX_SECRET_BYTES,
+  MAX_SECRET_KB,
+  MAX_VIEWS,
+  linkResponse,
+} from "@/src/api.ts";
 import { encrypt } from "@/src/utils/crypt.ts";
 import type { FormResult } from "./result";
 
@@ -8,7 +15,7 @@ export default async function onSubmit(
 ): Promise<FormResult> {
   const secret = formData.get("secret") as string;
 
-  if (!secret || secret.length < 1) {
+  if (!secret) {
     return {
       type: "error",
       field: "secret",
@@ -30,14 +37,14 @@ export default async function onSubmit(
     return {
       type: "error",
       field: "h",
-      text: "Wähle eine gültige Dauer zwischen einer Minute und 365 Tagen.",
+      text: `Wähle eine gültige Dauer zwischen einer Minute und ${MAX_DAYS} Tagen.`,
     };
   }
-  if (new TextEncoder().encode(secret).length > (65000 / 4) * 3 - 16) {
+  if (new TextEncoder().encode(secret).length > MAX_SECRET_BYTES) {
     return {
       type: "error",
       field: "secret",
-      text: "Das Secret ist zu groß. Kürze es auf weniger als 48 KB.",
+      text: `Das Secret ist zu groß. Kürze es auf weniger als ${MAX_SECRET_KB} KB.`,
     };
   }
 
@@ -75,7 +82,7 @@ export default async function onSubmit(
     return {
       type: "error",
       field: "viewCount",
-      text: "Wähle zwischen 1 und 10.000 Abrufen.",
+      text: `Wähle zwischen 1 und ${MAX_VIEWS.toLocaleString("de-DE")} Abrufen.`,
     };
   }
 

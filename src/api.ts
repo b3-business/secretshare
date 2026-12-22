@@ -2,7 +2,11 @@ import * as v from "valibot";
 
 export const secretId = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 export const MAX_VIEWS = 10_000;
-export const MAX_DURATION = 365 * 86_400_000;
+export const MAX_DAYS = 365;
+export const MAX_DURATION = MAX_DAYS * 86_400_000;
+// Reserve JSON overhead in the 64 KiB body and 16 bytes for the GCM tag.
+export const MAX_SECRET_BYTES = (65_000 / 4) * 3 - 16;
+export const MAX_SECRET_KB = Math.floor(MAX_SECRET_BYTES / 1000);
 
 const integer = (min: number, max: number) =>
   v.pipe(v.number(), v.integer(), v.minValue(min), v.maxValue(max));
