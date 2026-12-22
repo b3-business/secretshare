@@ -14,7 +14,7 @@ const headers = {
   "Cache-Control": "no-store",
   "Referrer-Policy": "no-referrer",
 };
-const empty = (status: number) => new Response(null, { status, headers });
+export const empty = (status: number) => new Response(null, { status, headers });
 
 function rateLimited(seconds: number) {
   return new Response(null, {

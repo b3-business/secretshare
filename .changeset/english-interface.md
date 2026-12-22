@@ -2,4 +2,4 @@
 "secretshare": minor
 ---
 
-SecretShare folgt den Spracheinstellungen des Browsers und unterstützt Deutsch und Englisch. Eine manuelle Auswahl hat Vorrang und wird im Browser gespeichert. Bei nicht unterstützten Sprachen bleibt Deutsch der Fallback. Bestehende Links funktionieren unverändert.
+SecretShare supports German and English. A saved language choice overrides browser preferences. Unsupported languages fall back to German.

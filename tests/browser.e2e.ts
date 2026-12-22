@@ -442,10 +442,14 @@ test("Truncated keys cost no view and correcting the fragment resets the form", 
   const { page, create, retrieve, checkRequests } = await fixture(t);
   const link = await create();
   const base = link.origin + link.pathname;
-  await page.goto(link.href.slice(0, -4));
+
   const incomplete = page.getByRole("heading", { name: "Link unvollständig" });
-  await incomplete.waitFor();
-  assert.equal(await page.getByRole("button", { name: "Secret abrufen" }).count(), 0);
+  for (const url of [link.href.slice(0, -4), base + "#&encryptio", base + "#&"]) {
+    await page.goto(url);
+    await incomplete.waitFor();
+    assert.equal(await page.getByRole("button", { name: "Secret abrufen" }).count(), 0);
+    assert.equal(await page.locator('input[type="password"]').count(), 0);
+  }
   await page.goto(base);
   const password = page.getByLabel("Passphrase", { exact: true });
   await password.fill(wrong);
@@ -464,4 +468,15 @@ test("Truncated keys cost no view and correcting the fragment resets the form", 
   assert.equal(await password.inputValue(), "");
   assert.equal(await page.getByText("Keine weiteren Abrufe möglich.").count(), 0);
   checkRequests(link, 1);
+});
+
+test("A retrieval error follows the selected language", async (t) => {
+  const { page, create } = await fixture(t);
+  const link = await create();
+  await page.goto(link.href);
+  await page.route("**/api/secret/*", route => route.abort());
+  await page.getByRole("button", { name: "Secret abrufen" }).click();
+  await page.getByText(/Abruf fehlgeschlagen/).waitFor();
+  await page.getByLabel("Sprache").selectOption("en");
+  await page.getByText(/Retrieval failed/).waitFor();
 });

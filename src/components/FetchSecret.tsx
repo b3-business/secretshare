@@ -18,6 +18,7 @@ export default function FetchSecret({ uuid }: { uuid: string }) {
   );
   let key = "";
   try {
+    if (hash && encoded === null) throw new Error();
     if (encoded !== null) {
       key = atob(encoded);
       // The legacy fragment wraps a 24-byte Base64 key in another Base64 layer.
@@ -45,7 +46,7 @@ export default function FetchSecret({ uuid }: { uuid: string }) {
         if (window.location.hash !== hash) throw new Error();
         return submit(data, uuid, key).catch(() => ({
           type: "error" as const,
-          text: () => t("retrievalFailed"),
+          text: (translate) => translate("retrievalFailed"),
         }));
       }}
     >

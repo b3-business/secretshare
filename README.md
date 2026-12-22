@@ -69,6 +69,8 @@ Open [the local app](http://127.0.0.1:3000/create). On Windows, run
 `.\dist\secretshare.exe`. To build for another machine, run
 `bun run build:bun:all` and copy the matching executable from `dist/release/`
 (Linux and Windows on x64 or ARM64, macOS/Darwin on ARM64 only).
+Use `--licenses` to print the MIT license and third-party notices. macOS builds
+are ad hoc signed and not notarized. Gatekeeper may block downloads.
 The executable includes the UI
 and runtime. The server needs no separate Bun or Node.js installation.
 
@@ -135,6 +137,8 @@ Both test suites and their shared test helpers live in `tests/`.
 ### Test commands
 
 - `bun run test` runs both suites.
+- `bun run test:bun` builds the executable and runs the standalone, shared API
+  and full browser suites against it.
 - `bun run test:api` runs the Bun integration tests, including Durable Object
   alarms, concurrent reads, expiry and rate limits. Bun imports the TypeScript
   crypto module directly. Requests use HTTP on Miniflare’s loopback port

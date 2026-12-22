@@ -1,3 +1,4 @@
+import { Database } from "bun:sqlite";
 import { test } from "bun:test";
 import assert from "node:assert/strict";
 import { copyFileSync, mkdtempSync, rmSync, statSync } from "node:fs";
@@ -22,6 +23,12 @@ test("isolated binary serves assets and persists a single atomic view across res
   }
   let link = "";
   try {
+    const result = Bun.spawnSync([binary, "--licenses"], { cwd, timeout: 5000 });
+    assert.equal(result.exitCode, 0);
+    const notices = result.stdout.toString();
+    for (const name of ["SecretShare contributors", "Bun " + Bun.version, "hash-wasm", "react-dom", "valibot", "i18next", "@tanstack/react-router"]) {
+      assert.ok(notices.includes(name), name);
+    }
     await run(async origin => {
       if (process.platform !== "win32") {
         assert.equal(statSync(join(cwd, "secretshare.sqlite")).mode & 0o777, 0o600);
@@ -49,10 +56,19 @@ test("isolated binary serves assets and persists a single atomic view across res
     });
     await run(async origin => {
       const take = () => fetch(origin + "api/secret/" + link, { method: "POST" });
+      const lock = new Database(join(cwd, "secretshare.sqlite"));
+      try {
+        lock.exec("BEGIN IMMEDIATE");
+        const busy = await take();
+        assert.equal(busy.status, 503);
+        assert.equal(busy.headers.get("cache-control"), "no-store");
+      } finally {
+        lock.close();
+      }
       const responses = await Promise.all([take(), take()]);
       assert.deepEqual(responses.map(r => r.status).sort(), [200, 404]);
     });
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }
-});
+}, 20000);

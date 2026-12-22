@@ -19,6 +19,7 @@ export default defineConfig(({ mode }) => ({
   define: {
     __BUILD_TIME__: JSON.stringify({ iso: builtAt.toISOString(), label: buildLabel("de-DE"), english: buildLabel("en-GB") }),
   },
+  build: { license: mode === "standalone" },
   resolve: { tsconfigPaths: true },
   plugins: [
     mode !== "standalone" && cloudflare({ viteEnvironment: { name: "ssr" } }),

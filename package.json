@@ -15,7 +15,7 @@
     "test:api": "bun test ./tests/worker.test.ts ./tests/api.test.ts",
     "test:e2e": "node --test tests/browser.e2e.ts",
     "test:install": "playwright install --only-shell chromium",
-    "test:bun": "bun run build:bun && TEST_RUNTIME=bun bun test tests/standalone.test.ts tests/api.test.ts && TEST_RUNTIME=bun node --test --test-name-pattern=Generated tests/browser.e2e.ts",
+    "test:bun": "bun run build:bun && TEST_RUNTIME=bun bun test tests/standalone.test.ts tests/api.test.ts && TEST_RUNTIME=bun node --test tests/browser.e2e.ts",
     "build:bun": "vite build --mode standalone && bun scripts/compile.ts",
     "deploy:cloudflare": "cf deploy",
     "build:bun:all": "vite build --mode standalone && bun scripts/compile.ts --all"

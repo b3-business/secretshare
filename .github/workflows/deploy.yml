@@ -1,4 +1,4 @@
-name: Workers checks
+name: SecretShare checks
 on: [push, pull_request]
 permissions:
   contents: read
@@ -22,3 +22,5 @@ jobs:
       - run: bun run test:install --with-deps
       - run: bun run test
       - run: bun run test:bun
+      - run: bun run deploy:cloudflare --dry-run
+      - run: bun run build:bun:all

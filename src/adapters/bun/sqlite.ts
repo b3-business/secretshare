@@ -9,6 +9,7 @@ export function storage(path: string): SecretStore {
   }
   const db = new Database(path);
   db.exec(`
+    PRAGMA busy_timeout = 1000;
     PRAGMA secure_delete = ON;
     CREATE TABLE IF NOT EXISTS secrets (
       id TEXT PRIMARY KEY, secret TEXT, iv TEXT, expires INTEGER, remaining INTEGER

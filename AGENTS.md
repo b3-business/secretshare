@@ -56,8 +56,10 @@ API suite, asset loading, restart persistence and concurrent consumption.
   Windows files end in `.exe`. Check each file's format
   and architecture. Smoke-test on matching hosts with a fresh temporary
   database, including restart and one-time retrieval. Record untested targets.
-- Generate SHA-256 checksums for the five final files. With publication approval,
-  tag the verified commit as `<version>` (without a `v` prefix) and attach the binaries, checksums
+- Check `--licenses` on the native binary. Include `LICENSE` and
+  `THIRD_PARTY_NOTICES.md` from `dist/release/` with the five binaries and
+  generate SHA-256 checksums for all seven files. With publication approval,
+  tag the verified commit as `<version>` (without a `v` prefix) and attach the binaries, license files, checksums
   and changelog notes to the GitHub release. Verify downloads and checksums.
   Never upload databases, environment files or the entire build directory.
 - Record the release version, commit, Worker version, artifact links and
