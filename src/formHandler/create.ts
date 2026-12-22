@@ -1,3 +1,5 @@
+import { safeParse } from "valibot";
+import { MAX_DURATION, MAX_VIEWS, linkResponse } from "@/src/api.ts";
 import { encrypt } from "@/src/utils/crypt.ts";
 import { lastMessage } from "@/src/utils/log.ts";
 import { JSX } from "preact";
@@ -26,11 +28,11 @@ export default async function onSubmit(
   if (
     minutes < 1 ||
     !Number.isSafeInteger(expireIn) ||
-    Date.now() + expireIn > 8640000000000000
+    expireIn > MAX_DURATION
   ) {
     lastMessage.value = {
       type: "error",
-      text: "Wähle eine gültige Dauer von mindestens einer Minute.",
+      text: "Wähle eine gültige Dauer zwischen einer Minute und 365 Tagen.",
     };
     return;
   }
@@ -76,10 +78,10 @@ export default async function onSubmit(
 
   const allowedViews = Number(formData.get("viewCount") || 1);
 
-  if (!Number.isSafeInteger(allowedViews)) {
+  if (!Number.isInteger(allowedViews) || allowedViews < 1 || allowedViews > MAX_VIEWS) {
     lastMessage.value = {
       type: "error",
-      text: "Wähle eine kleinere Anzahl an Abrufen.",
+      text: "Wähle zwischen 1 und 10.000 Abrufen.",
     };
     return;
   }
@@ -91,9 +93,10 @@ export default async function onSubmit(
     },
     body: JSON.stringify({ encryptedSecret, expireIn, allowedViews, iv }),
   });
-  if (!response.ok) throw new Error();
-  const data = await response.json();
-  if (!data.link) throw new Error();
+  if (response.status !== 201) throw new Error();
+  const result = safeParse(linkResponse, await response.json());
+  if (!result.success) throw new Error();
+  const data = result.output;
   const secretLink = `${location.origin}/secret/${data.link}${
     generatedKey ? `#&encryptionKey=${btoa(encryptionKey)}` : ""
   }`;

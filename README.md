@@ -17,16 +17,20 @@ view remaining. A Durable Object serializes that decision per link.
 
 Each UUID selects one SQLite Durable Object via `ctx.exports.Secret`.
 It stores ciphertext, IV, deadline and remaining views. The synchronous
-read and decrement run together. The final permitted GET clears the record and cancels its expiry alarm
+read and decrement run together. The final permitted POST clears the record and cancels its expiry alarm
 before returning the ciphertext. Failed decryption and interrupted delivery still spend
 a view. Every read checks expiry even if the cleanup alarm runs late.
-Logical deletion does not guarantee immediate physical erasure from
-provider recovery history. Review [SQLite storage and recovery](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/)
+The service accepts lifetimes up to 365 days. Logical deletion removes
+the active record. Cloudflare documents a 30-day point-in-time recovery
+window for SQLite Durable Objects, including their key-value data.
+Treat deleted ciphertext and metadata as potentially recoverable during
+that window. This is not a guarantee of physical erasure on day 30.
+Restoring an older state may also restore spent views. Review [SQLite storage and recovery](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/)
 and [alarm retries](https://developers.cloudflare.com/durable-objects/api/alarms/).
 
 ## Local checks
 
-Use Node 24+ and Bun. Run from the repository root.
+Use Node 24+ and Bun 1.5.0. Run from the repository root.
 
 ```sh
 bun install --frozen-lockfile
@@ -41,11 +45,30 @@ crypto module with synthetic data. Dev rebuilds once and prints a loopback
 URL. Restart after edits. Local Miniflare persistence is disabled.
 CI only builds and tests.
 
-- POST /api/create accepts JSON with encryptedSecret, iv, expireIn (ms,
-  negative defaults to one day) and allowedViews (positive integer).
-  The request limit is 64 KiB. Success returns 201 with a link UUID.
-- GET /api/secret/:uuid returns secret, iv and viewsLeft or 404.
-  Opening the page alone spends no view. Never use the API as a health check.
+- POST /api/create requires application/json and exactly four fields.
+  encryptedSecret is canonical Base64 with ciphertext and a 16-byte GCM
+  tag. iv is a JSON object with indices 0 through 11 and byte values.
+  expireIn is an integer from 1 through 31,536,000,000 ms (365 days)
+  or -1 for one day. allowedViews is an integer from 1 through 10,000.
+  The streaming request limit is 64 KiB including JSON. Success returns
+  201 with a link UUID.
+- POST /api/secret/:uuid returns secret, iv and viewsLeft or 404.
+  GET and HEAD cannot consume a view. Opening the page spends no view.
+
+## Privacy and transport
+
+The Worker disables Workers Logs, invocation logs, Issues, traces and
+Workers Logpush for all routes. Keep request bodies out of telemetry.
+HTML and API responses specify no-store for browsers and Cloudflare.
+HTTPS responses set one year of HSTS for this host only. Except on
+loopback, HTTP GET redirects to HTTPS and HTTP writes are rejected.
+Always distribute HTTPS links from the start.
+
+Before release, verify zone cache bypass for /create, /secret/* and /api/*
+on the configured host, including any cache overrides. Exclude these paths
+from zone logs, external analytics and request capture. Verify the TLS
+certificate and HTTPS settings. The Worker config cannot enforce these
+account and zone settings.
 
 ## Deployment
 
@@ -72,7 +95,7 @@ below apply only if moving that hostname to this Worker.
    expiry and no cache hits using synthetic links. Inspect requests for
    accidental plaintext or key transmission. Avoid real links.
 4. Freeze old POSTs while leaving Deno reads available. Inspect remaining
-   deadlines and counts privately without performing GETs. Custom deadlines
+   deadlines and counts privately without consuming views. Custom deadlines
    can exceed one day. Wait for all live links to drain. This Worker has
    no importer or fallback. If waiting is impractical, postpone cutover
    until a separately reviewed migration or legacy routing plan exists.

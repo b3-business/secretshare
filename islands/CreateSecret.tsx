@@ -45,6 +45,7 @@ export default function CreateSecret() {
             name="viewCount"
             type="number"
             min="1"
+            max="10000"
             defaultValue="1"
             required
           />
@@ -54,7 +55,7 @@ export default function CreateSecret() {
         <div class="pair">
           <label>
             Stunden
-            <input name="h" type="number" min="0" defaultValue="0" />
+            <input name="h" type="number" max="8760" min="0" defaultValue="0" />
           </label>
           <label>
             Minuten

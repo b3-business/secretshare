@@ -1,3 +1,5 @@
+import { safeParse } from "valibot";
+import { secretResponse } from "@/src/api.ts";
 import { decrypt } from "@/src/utils/crypt.ts";
 import { lastMessage } from "@/src/utils/log.ts";
 import { JSX } from "preact";
@@ -12,7 +14,8 @@ export default async function onSubmit(
   const formData = new FormData(event.currentTarget);
 
   const response = await fetch(`/api/secret/${uuid}`, {
-    method: "GET",
+    method: "POST",
+    cache: "no-store",
   });
 
   if (response.status === 404) {
@@ -22,8 +25,10 @@ export default async function onSubmit(
     };
     return;
   }
-  if (!response.ok) throw new Error();
-  const data = await response.json();
+  if (response.status !== 200) throw new Error();
+  const result = safeParse(secretResponse, await response.json());
+  if (!result.success) throw new Error();
+  const data = result.output;
   const secret = await decrypt(
     data.secret,
     new Uint8Array(Object.values(data.iv)),

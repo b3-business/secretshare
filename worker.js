@@ -1,3 +1,6 @@
+import { safeParse } from "valibot";
+import { createInput } from "./src/api.ts";
+import { readBody } from "./body.js";
 import { DurableObject } from "cloudflare:workers";
 import assets from "./dist/assets.js";
 
@@ -30,48 +33,32 @@ export class Secret extends DurableObject {
   }
 }
 
+const security = {
+  "X-Content-Type-Options": "nosniff",
+  "Strict-Transport-Security": "max-age=31536000",
+};
 const headers = {
+  ...security,
+  "Cloudflare-CDN-Cache-Control": "no-store",
   "Cache-Control": "no-store",
   "Referrer-Policy": "no-referrer",
 };
 const empty = (status) => new Response(null, { status, headers });
-const bad = (error, details) =>
-  Response.json({ error, details }, { status: 400, headers });
-
 async function create(request, namespace) {
-  const body = await request.text();
-  if (new TextEncoder().encode(body).length > 65536) return empty(413);
+  const type = request.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
+  if (type !== "application/json") return empty(415);
+  const body = await readBody(request);
+  if (body === null) return empty(413);
   let input;
   try {
     input = JSON.parse(body);
   } catch {
-    return bad("Ungültiges JSON");
+    return empty(400);
   }
-  const { encryptedSecret, expireIn, allowedViews, iv } = input ?? {};
-  if (!encryptedSecret || expireIn === undefined || !allowedViews || !iv)
-    return bad("Ein oder mehrere Felder fehlen");
-  if (
-    typeof encryptedSecret !== "string" ||
-    typeof expireIn !== "number" ||
-    typeof allowedViews !== "number"
-  )
-    return bad("Ungültige Feldtypen", {
-      encryptedSecret: typeof encryptedSecret,
-      expireIn: typeof expireIn,
-      allowedViews: typeof allowedViews,
-      iv: typeof iv,
-    });
-  const expiresAt = Date.now() + (expireIn < 0 ? 86400000 : expireIn);
-  if (
-    !expireIn ||
-    !Number.isSafeInteger(expiresAt) ||
-    expiresAt > 8640000000000000
-  )
-    return bad("Ungültiger Wert für die Ablaufzeit", { expireIn });
-  if (!Number.isSafeInteger(allowedViews) || allowedViews < 1)
-    return bad("Ungültiger Wert für die Anzahl der Ansichten", {
-      allowedViews,
-    });
+  const parsed = safeParse(createInput, input);
+  if (!parsed.success) return empty(400);
+  const { encryptedSecret, iv, expireIn, allowedViews } = parsed.output;
+  const expiresAt = Date.now() + (expireIn === -1 ? 86_400_000 : expireIn);
   const link = crypto.randomUUID();
   await namespace.getByName(link).create({
     secret: encryptedSecret,
@@ -90,29 +77,36 @@ const page = `<!doctype html><html lang="de"><head><meta charset="utf-8">
 
 export default {
   async fetch(request, env, ctx) {
-    const path = new URL(request.url).pathname;
+    const url = new URL(request.url);
+    const path = url.pathname;
+    if (url.protocol !== "https:" && !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) {
+      if (request.method !== "GET") return empty(400);
+      url.protocol = "https:";
+      return new Response(null, { status: 308, headers: { ...headers, Location: url.href } });
+    }
     if (path === "/api/create")
       return request.method === "POST"
         ? create(request, ctx.exports.Secret)
         : empty(405);
-    if (request.method !== "GET") return empty(405);
-    const match = path.match(/^\/api\/secret\/([a-f0-9-]{36})$/);
+    const match = path.match(/^\/api\/secret\/([a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12})$/);
     if (match) {
+      if (request.method !== "POST") return empty(405);
       const result = await ctx.exports.Secret.getByName(match[1]).consume();
       return result ? Response.json(result, { headers }) : empty(404);
     }
     if (path.startsWith("/api/")) return empty(404);
+    if (request.method !== "GET") return empty(405);
     if (path === "/")
       return new Response(null, {
         status: 303,
-        headers: { Location: "/create" },
+        headers: { ...headers, Location: "/create" },
       });
     if (assets[path]) {
       const [type, data] = assets[path];
       return new Response(
         Uint8Array.from(atob(data), (c) => c.charCodeAt(0)),
         {
-          headers: { "Content-Type": type },
+          headers: { ...security, "Content-Type": type },
         },
       );
     }

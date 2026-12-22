@@ -24,7 +24,7 @@ export async function encrypt(key: string, secret: string) {
       "raw",
       passphraseHash,
       "AES-GCM",
-      true,
+      false,
       ["encrypt"],
     ),
     new TextEncoder().encode(secret),
@@ -37,7 +37,7 @@ export async function encrypt(key: string, secret: string) {
 
 export async function decrypt(
   encryptedSecret: string,
-  iv: Uint8Array,
+  iv: Uint8Array<ArrayBuffer>,
   key: string,
 ) {
   if (!key || key.length < 1) {
@@ -60,10 +60,9 @@ export async function decrypt(
     "raw",
     passphraseHash,
     "AES-GCM",
-    true,
+    false,
     ["decrypt"],
-  ).catch((e) => {
-    console.error(e);
+  ).catch(() => {
     return;
   });
 
@@ -86,8 +85,7 @@ export async function decrypt(
     },
     decryptKey,
     secret,
-  ).catch((e: Error) => {
-    console.error(e);
+  ).catch(() => {
     lastMessage.value = {
       type: "error",
       text: "Fehler beim Entschlüsseln des Secrets!",
