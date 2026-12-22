@@ -1,29 +1,23 @@
 import { safeParse } from "valibot";
 import { secretResponse } from "@/src/api.ts";
 import { decrypt } from "@/src/utils/crypt.ts";
-import { lastMessage } from "@/src/utils/log.ts";
-import { JSX } from "preact";
+import type { FormResult } from "./result";
 
 export default async function onSubmit(
-  event: JSX.TargetedEvent<HTMLFormElement, Event>,
+  formData: FormData,
   uuid: string,
   encryptionKey: string | null,
-) {
-  event.preventDefault();
-
-  const formData = new FormData(event.currentTarget);
-
+): Promise<FormResult> {
   const response = await fetch(`/api/secret/${uuid}`, {
     method: "POST",
     cache: "no-store",
   });
 
   if (response.status === 404) {
-    lastMessage.value = {
+    return {
       type: "error",
       text: "Der Link ist ungültig, abgelaufen oder aufgebraucht. Bitte um einen neuen Link.",
     };
-    return;
   }
   if (response.status !== 200) throw new Error();
   const result = safeParse(secretResponse, await response.json());
@@ -39,11 +33,10 @@ export default async function onSubmit(
       ? "Keine weiteren Abrufe möglich."
       : `Verbleibende Abrufe: ${data.viewsLeft}`;
   if (!secret) {
-    lastMessage.value = {
+    return {
       type: "error",
       text: `Entschlüsselung fehlgeschlagen. Prüfe ${encryptionKey ? "den Link" : "die Passphrase"}. ${remaining}`,
     };
-    return;
   }
-  lastMessage.value = { type: "secretFetch", secret, extraInfo: remaining };
+  return { type: "secretFetch", secret, extraInfo: remaining };
 }

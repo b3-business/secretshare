@@ -2,7 +2,7 @@ import { type Config } from "tailwindcss";
 
 export default {
   content: [
-    "worker.js", "client.tsx", "{routes,islands,components}/**/*.{ts,tsx,js,jsx}",
+    "src/routes/**/*.tsx", "components/**/*.{ts,tsx,js,jsx}",
   ],
   theme: {
     extend: {

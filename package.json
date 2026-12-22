@@ -3,22 +3,32 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "mkdir -p dist && cp static/*.ico static/*.svg dist && bun build client.tsx --outdir dist --minify && tailwindcss -i static/styles.css -o dist/styles.css --minify && node assets.mjs && cf build",
+    "build": "cf build",
+    "typecheck": "tsc --noEmit",
+    "knip": "knip",
     "test": "node --test test.mjs",
     "dev": "bun run build && node local.mjs"
   },
   "dependencies": {
-    "@preact/signals": "1",
-    "preact": "10",
-    "tailwind-merge": "3",
+    "@tanstack/react-router": "^1.171.0",
+    "@tanstack/react-start": "^1.170.1",
+    "react": "19",
+    "react-dom": "19",
     "valibot": "^1.6.0"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "2",
+    "@types/react": "19",
+    "@types/react-dom": "19",
+    "@vitejs/plugin-react": "^6.4.0",
+    "autoprefixer": "^10.7.1",
     "cf": "1",
     "esbuild": "^0.28.2",
+    "knip": "^6.57.0",
     "miniflare": "4",
+    "postcss": "^8.5.35",
     "tailwindcss": "3",
+    "typescript": "^7.1.2",
     "vite": "^8.4.5"
   }
 }

@@ -1,6 +1,7 @@
 # SecretShare on Cloudflare Workers
 
-This demo shares temporary messages. The German Preact UI runs in the browser.
+This demo shares temporary messages. TanStack Start renders the German React UI.
+Encryption and decryption run in the browser.
 It uses the original AES-GCM format with a SHA-256-derived key. Generated
 keys travel in the URL fragment (`/secret/<uuid>#&encryptionKey=...`).
 Send custom passphrases separately. Use strong random passphrases because
@@ -9,8 +10,7 @@ generated link can read the message. Keep links out of logs and analytics.
 
 ## Storage and view limits
 
-Deployed Workers persist encrypted records, as the Deno Deploy version
-did with Deno KV. Requests for the same link must agree on who gets the
+The Worker persists encrypted records. Requests for the same link must agree on who gets the
 last view, even when they arrive simultaneously in different regions.
 Workers KV is eventually consistent, so two readers could both see one
 view remaining. A Durable Object serializes that decision per link.
@@ -34,16 +34,40 @@ Use Node 24+ and Bun 1.5.0. Run from the repository root.
 
 ```sh
 bun install --frozen-lockfile
+bun run knip
 bun run build
+bun run typecheck
 bun run test
 bun run dev
 ```
 
-Build bundles Preact and Tailwind into the Worker, then runs cf build.
-Tests use the built Worker in workerd through Miniflare and the client
-crypto module with synthetic data. Dev rebuilds once and prints a loopback
-URL. Restart after edits. Local Miniflare persistence is disabled.
-CI only builds and tests.
+CI runs the install, Knip, build, typecheck and test commands on pushes and pull
+requests. It does not deploy. Run the build before testing so Miniflare
+loads the current Worker bundle. For local development, `bun run dev`
+builds once and prints a loopback URL. Restart after edits. Local data
+does not persist across restarts.
+
+### Entry points
+
+- The Cloudflare CLI runs Vite with TanStack Start and React. The build
+  generates `src/routeTree.gen.ts` from `src/routes/`. Keep the generated tree
+  in version control and rebuild after adding or renaming routes.
+- `worker.js` handles HTTPS, the root redirect and the JSON API. It hands
+  page requests to Start with a per-request nonce for the hydration scripts.
+  `src/router.tsx` creates a router for each request. The secret page reads
+  the fragment after hydration and only submits on user interaction.
+- Vite builds the client and server bundles, processes Tailwind CSS via
+  PostCSS and copies `public/` into the Worker assets directory.
+- `local.mjs` starts Miniflare and also provides the runtime for
+  `test.mjs`. The test bundles `src/utils/crypt.ts` separately with esbuild
+  and exercises the Worker with synthetic data.
+
+Knip discovers the Node scripts through `package.json` and the Worker
+through the Cloudflare configuration. Its Vite integration discovers the
+Start router and route tree. `knip.json` also lists the test's esbuild entry
+point. Run `bun run knip --debug` to inspect discovery after build changes.
+
+## HTTP API
 
 - POST /api/create requires application/json and exactly four fields.
   encryptedSecret is canonical Base64 with ciphertext and a 16-byte GCM
@@ -75,37 +99,19 @@ account and zone settings.
 The Worker serves https://secretshare.bjesuiter.dev through the configured
 custom domain with workers.dev disabled. Use the Cloudflare account that
 owns bjesuiter.dev. For staging, change both the Worker name and domain.
-The legacy Deno hostname remains independent. The drain and rollback steps
-below apply only if moving that hostname to this Worker.
 
-## Rollout checklist
+Before deploying, confirm account limits, retention and the privacy
+settings above. Inspect the deployment plan and verify the SQLite
+Durable Object class `Secret` and its namespace against the
+[cf configuration](https://developers.cloudflare.com/cf/projects/cloudflare-config/).
+Keep the production Worker and class names stable across releases.
+No external KV, D1 or manual service binding is needed.
 
-1. Confirm account, zone, billing limits and retention policy. Record
-   the existing DNS target, TTL and Deno deployment. Keep the old service
-   available. Check access logs, tracing and cache rules for URL or body
-   capture. Disable request logging and caching for sensitive routes.
-2. Use a separate staging Worker name and namespace first. Authenticate
-   the project cf CLI, run the build and checks above and inspect the
-   deployment plan. The [cf configuration](https://developers.cloudflare.com/cf/projects/cloudflare-config/)
-   declares the SQLite class Secret. Verify the new class migration and
-   same-Worker namespace before applying with `bun run cf deploy`.
-   No external KV, D1, encryption key or manual service binding is needed.
-   Preserve the Worker and class names across subsequent releases.
-3. On staging, verify HTTPS, both key modes, clipboard, concurrent reads,
-   expiry and no cache hits using synthetic links. Inspect requests for
-   accidental plaintext or key transmission. Avoid real links.
-4. Freeze old POSTs while leaving Deno reads available. Inspect remaining
-   deadlines and counts privately without consuming views. Custom deadlines
-   can exceed one day. Wait for all live links to drain. This Worker has
-   no importer or fallback. If waiting is impractical, postpone cutover
-   until a separately reviewed migration or legacy routing plan exists.
-   Never serve independent copies of a live record from both stores.
-5. Deploy the approved production build and attach the original hostname
-   as a Workers Custom Domain in the active Cloudflare zone. Resolve any
-   conflicting DNS record during the maintenance window. Verify DNS, TLS
-   and routing before reopening writes. Keep old writes frozen through
-   DNS propagation. Restrict alternate workers.dev and preview endpoints.
-6. Before new writes, rollback can restore the recorded DNS and Deno
-   service. After writes, roll back code against the same namespace or
-   drain new links first. Switching stores strands outstanding links.
-   Retire Deno data separately under the approved retention policy.
+On staging, check HTTPS, both key modes, clipboard access, concurrent
+reads, expiry and cache bypass with synthetic links. Deploy an approved
+build with `bun run cf deploy`. Verify DNS, TLS and routing afterward.
+
+Roll back code against the same namespace to preserve outstanding links.
+If moving a hostname from a different store, freeze old writes and keep
+reads available until all live links expire or are consumed. There is no
+importer or fallback. Serving independent copies can reset view limits.

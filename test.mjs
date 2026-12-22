@@ -4,6 +4,36 @@ import assert from "node:assert/strict";
 import { localWorker } from "./local.mjs";
 import { build } from "esbuild";
 
+test("Start renders pages and serves assets with a fresh script nonce", async (t) => {
+  const runtime = localWorker();
+  t.after(() => runtime.dispose());
+  const get = (path) => runtime.dispatchFetch("https://example.test" + path);
+  const create = await get("/create");
+  assert.equal(create.status, 200);
+  assert.equal(create.headers.get("cache-control"), "no-store");
+  const policy = create.headers.get("content-security-policy");
+  const nonce = policy.match(/'nonce-([^']+)'/)[1];
+  assert.match(policy, /form-action 'none'/);
+  const html = await create.text();
+  assert.match(html, /Secret teilen/);
+  const scripts = html.match(/<script[^>]*>/g);
+  assert.ok(scripts.length > 0);
+  for (const tag of scripts) assert.ok(tag.includes(`nonce="${nonce}"`));
+  for (const [, path] of html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)) {
+    const asset = await get(path);
+    assert.equal(asset.status, 200);
+    assert.match(asset.headers.get("content-type"), /javascript|css/);
+    await asset.body.cancel();
+  }
+  const secret = await get("/secret/example");
+  assert.equal(secret.status, 200);
+  assert.ok(!secret.headers.get("content-security-policy").includes(nonce));
+  await secret.body.cancel();
+  const missing = await get("/missing");
+  assert.equal(missing.status, 404);
+  assert.match(await missing.text(), /Seite nicht gefunden/);
+});
+
 test("Worker round trip, concurrent views and expiry", async (t) => {
   const bundle = await build({
     entryPoints: ["src/utils/crypt.ts"],
@@ -20,15 +50,14 @@ test("Worker round trip, concurrent views and expiry", async (t) => {
     ".cloudflare/output/v1/workers/default/bundle/index.js",
     "utf8",
   );
-  const runtime = localWorker({
-    script:
-      script +
+  const runtime = localWorker(
+    script +
       `
     Secret.prototype.fetch = async function () {
       return Response.json(await this.ctx.storage.getAlarm());
     };
   `,
-  });
+  );
   t.after(() => runtime.dispose());
   const get = (path, options) =>
     runtime.dispatchFetch("https://example.test" + path, options);

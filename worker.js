@@ -2,7 +2,7 @@ import { safeParse } from "valibot";
 import { createInput } from "./src/api.ts";
 import { readBody } from "./body.js";
 import { DurableObject } from "cloudflare:workers";
-import assets from "./dist/assets.js";
+import start from "@tanstack/react-start/server-entry";
 
 export class Secret extends DurableObject {
   async create(record) {
@@ -69,12 +69,6 @@ async function create(request, namespace) {
   return Response.json({ link }, { status: 201, headers });
 }
 
-const page = `<!doctype html><html lang="de"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>SecretShare</title><link rel="stylesheet" href="/styles.css">
-<script type="module" src="/client.js"></script></head>
-<body class="min-w-[220px] mb-8"></body></html>`;
-
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -101,23 +95,14 @@ export default {
         status: 303,
         headers: { ...headers, Location: "/create" },
       });
-    if (assets[path]) {
-      const [type, data] = assets[path];
-      return new Response(
-        Uint8Array.from(atob(data), (c) => c.charCodeAt(0)),
-        {
-          headers: { ...security, "Content-Type": type },
-        },
-      );
-    }
-    return new Response(page, {
-      status: path === "/create" || /^\/secret\/[^/]+$/.test(path) ? 200 : 404,
-      headers: {
-        ...headers,
-        "Content-Type": "text/html; charset=utf-8",
-        "Content-Security-Policy":
-          "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
-      },
-    });
+    const nonce = crypto.randomUUID();
+    const page = new Request(request);
+    page.headers.set("X-SSR-Nonce", nonce);
+    const response = await start.fetch(page);
+    const output = new Response(response.body, response);
+    for (const [key, value] of Object.entries(headers)) output.headers.set(key, value);
+    output.headers.set("Content-Security-Policy",
+      "default-src 'self'; script-src 'self' 'nonce-" + nonce + "'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'");
+    return output;
   },
 };

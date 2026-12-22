@@ -14,6 +14,7 @@ export default defineConfig({
     },
     entrypoint: "./worker.js",
     compatibilityDate: "2026-07-01",
+    compatibilityFlags: ["nodejs_compat"],
     exports: { Secret: exports.durableObject({ storage: "sqlite" }) },
   },
 });

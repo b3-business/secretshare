@@ -1,10 +1,7 @@
-import { lastMessage } from "@/src/utils/log";
-import { useState, useRef, useEffect } from "preact/hooks";
-import type { ComponentChildren, JSX } from "preact";
+import { useState, useRef, useEffect, type ReactNode } from "react";
+import type { FormResult } from "@/src/formHandler/result";
 
-type Submit = (
-  event: JSX.TargetedEvent<HTMLFormElement, Event>,
-) => Promise<void>;
+type Submit = (data: FormData) => Promise<FormResult>;
 
 export default function SecretForm({
   children,
@@ -12,15 +9,14 @@ export default function SecretForm({
   action,
   loading,
 }: {
-  children: ComponentChildren;
+  children: ReactNode;
   submit: Submit;
   action: string;
   loading: string;
 }) {
   const [busy, setBusy] = useState(false);
-  const msg = lastMessage.value;
-  const error =
-    msg?.type === "error" || msg?.type === "string" ? msg.text : null;
+  const [msg, setMessage] = useState<FormResult>();
+  const error = msg?.type === "error" ? msg.text : null;
   const alert = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     if (error) alert.current?.focus();
@@ -39,21 +35,21 @@ export default function SecretForm({
     <main>
       <form
         method="post"
-        autocomplete="off"
+        autoComplete="off"
         onSubmit={async (e) => {
           e.preventDefault();
           if (busy) return;
           setBusy(true);
-          lastMessage.value = undefined;
+          setMessage(undefined);
           try {
-            await submit(e);
+            setMessage(await submit(new FormData(e.currentTarget)));
           } catch {
-            lastMessage.value = {
+            setMessage({
               type: "error",
               text:
                 action +
                 " fehlgeschlagen. Prüfe deine Verbindung und versuche es erneut.",
-            };
+            });
           } finally {
             setBusy(false);
           }
@@ -111,7 +107,7 @@ function Result({
           rows={link ? 3 : 6}
           readOnly
           value={value}
-          spellcheck={false}
+          spellCheck={false}
           onFocus={(e) => e.currentTarget.select()}
         />
       </label>

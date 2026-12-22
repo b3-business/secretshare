@@ -1,4 +1,3 @@
-import { lastMessage } from "@/src/utils/log.ts";
 export async function encrypt(key: string, secret: string) {
   const passphraseHash = new Uint8Array(
     await crypto.subtle.digest(
@@ -7,10 +6,6 @@ export async function encrypt(key: string, secret: string) {
     ),
   );
   if (!key || key.length < 1) {
-    lastMessage.value = {
-      type: "string",
-      text: "Bitte geben Sie eine Passphrase ein!",
-    };
     return;
   }
   const iv = crypto.getRandomValues(new Uint8Array(12)); // AES-GCM requires a 12-byte IV
@@ -41,10 +36,6 @@ export async function decrypt(
   key: string,
 ) {
   if (!key || key.length < 1) {
-    lastMessage.value = {
-      type: "string",
-      text: "Bitte geben Sie eine Passphrase ein!",
-    };
     return;
   }
 
@@ -86,10 +77,6 @@ export async function decrypt(
     decryptKey,
     secret,
   ).catch(() => {
-    lastMessage.value = {
-      type: "error",
-      text: "Fehler beim Entschlüsseln des Secrets!",
-    };
     isError = true;
   });
 

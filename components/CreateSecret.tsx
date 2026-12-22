@@ -1,6 +1,6 @@
-import { useState } from "preact/hooks";
+import { useState } from "react";
 import submit from "@/src/formHandler/create";
-import SecretForm from "./Log";
+import SecretForm from "./SecretForm";
 
 export default function CreateSecret() {
   const [custom, setCustom] = useState(false);
@@ -19,14 +19,14 @@ export default function CreateSecret() {
           required
           name="secret"
           rows={5}
-          spellcheck={false}
-          autocapitalize="off"
-          autocorrect="off"
+          spellCheck={false}
+          autoCapitalize="off"
+          autoCorrect="off"
           placeholder="Passwort, Token oder Nachricht"
         />
       </label>
       <small>Bis zu etwa 48 KB</small>
-      <div class="pair">
+      <div className="pair">
         <label>
           Gültig für
           <select
@@ -52,7 +52,7 @@ export default function CreateSecret() {
         </label>
       </div>
       {custom && (
-        <div class="pair">
+        <div className="pair">
           <label>
             Stunden
             <input name="h" type="number" max="8760" min="0" defaultValue="0" />
@@ -67,7 +67,7 @@ export default function CreateSecret() {
         Das Secret wird gelöscht, sobald die Zeit abläuft oder das Abruflimit
         erreicht ist.
       </p>
-      <label class="check">
+      <label className="check">
         <input
           type="checkbox"
           name="usePassphrase"
@@ -83,7 +83,7 @@ export default function CreateSecret() {
             type="password"
             name="passphrase"
             required
-            autocomplete="new-password"
+            autoComplete="new-password"
           />
         </label>
       )}

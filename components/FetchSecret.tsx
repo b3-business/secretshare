@@ -1,8 +1,12 @@
+import { useEffect, useState } from "react";
 import submit from "@/src/formHandler/fetch";
-import SecretForm from "./Log";
+import SecretForm from "./SecretForm";
 
 export default function FetchSecret({ uuid }: { uuid: string }) {
-  const encoded = new URLSearchParams(location.hash.slice(1)).get(
+  const [hash, setHash] = useState<string>();
+  useEffect(() => setHash(window.location.hash), [uuid]);
+  if (hash === undefined) return null;
+  const encoded = new URLSearchParams(hash.slice(1)).get(
     "encryptionKey",
   );
   let key = "";
@@ -23,7 +27,7 @@ export default function FetchSecret({ uuid }: { uuid: string }) {
     <SecretForm
       action="Secret abrufen"
       loading="Wird abgerufen …"
-      submit={(e) => submit(e, uuid, key)}
+      submit={(data) => submit(data, uuid, key)}
     >
       <h1>Secret abrufen</h1>
       <p>
@@ -38,7 +42,7 @@ export default function FetchSecret({ uuid }: { uuid: string }) {
               required
               type="password"
               name="passphrase"
-              autocomplete="off"
+              autoComplete="off"
             />
           </label>
           <small>Auch eine falsche Passphrase verbraucht einen Abruf.</small>
