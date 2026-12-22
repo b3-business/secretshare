@@ -1,5 +1,5 @@
 import { safeParse } from "valibot";
-import { createInput, secretId } from "./src/api.ts";
+import { createInput, secretId } from "../api.ts";
 import { readBody } from "./body.js";
 import { DurableObject } from "cloudflare:workers";
 import start from "@tanstack/react-start/server-entry";

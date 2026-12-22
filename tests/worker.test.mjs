@@ -1,7 +1,7 @@
 import { test } from "bun:test";
 import assert from "node:assert/strict";
 import { testWorker, waitForRateWindow } from "./test-runtime.mjs";
-import { encrypt, decrypt } from "./src/utils/crypt.ts";
+import { encrypt, decrypt } from "../src/utils/crypt.ts";
 
 test("Start renders pages and serves assets with a fresh script nonce", async () => {
   const { request: get } = await testWorker();

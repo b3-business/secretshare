@@ -1,5 +1,5 @@
 import { onTestFinished } from "bun:test";
-import { localWorker } from "./local.mjs";
+import { localWorker } from "../scripts/local.mjs";
 
 export async function testWorker(source) {
   const runtime = localWorker(source);

@@ -7,9 +7,9 @@
     "typecheck": "tsc --noEmit",
     "knip": "knip",
     "test": "bun run test:api && bun run test:e2e",
-    "dev": "bun run build && node local.mjs",
-    "test:api": "bun test ./worker.test.mjs ./api.test.mjs",
-    "test:e2e": "node --test browser.e2e.mjs",
+    "dev": "bun run build && node scripts/local.mjs",
+    "test:api": "bun test ./tests/worker.test.mjs ./tests/api.test.mjs",
+    "test:e2e": "node --test tests/browser.e2e.mjs",
     "test:install": "playwright install --only-shell chromium"
   },
   "dependencies": {

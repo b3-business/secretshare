@@ -12,7 +12,7 @@ export default defineConfig({
       traces: { enabled: false },
       issues: { enabled: false },
     },
-    entrypoint: "./worker.js",
+    entrypoint: "./src/worker/index.js",
     compatibilityDate: "2026-07-01",
     compatibilityFlags: ["nodejs_compat"],
     env: {

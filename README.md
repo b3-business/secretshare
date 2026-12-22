@@ -77,16 +77,20 @@ does not persist across restarts.
 
 ### Entry points
 
+React components live in `src/components/`, with global styles in `src/styles.css`.
+The Cloudflare Worker and its request helpers live in `src/worker/`.
+Both test suites and their shared test helpers live in `tests/`.
+
 - The Cloudflare CLI runs Vite with TanStack Start and React. The build
   generates `src/routeTree.gen.ts` from `src/routes/`. Keep the generated tree
   in version control and rebuild after adding or renaming routes.
-- `worker.js` handles HTTPS, the root redirect and the JSON API. It hands
+- `src/worker/index.js` handles HTTPS, the root redirect and the JSON API. It hands
   page requests to Start with a per-request nonce for the hydration scripts.
   `src/router.tsx` creates a router for each request. The secret page reads
   the fragment after hydration and only submits on user interaction.
 - Vite builds the client and server bundles, processes Tailwind CSS via
   PostCSS and copies `public/` into the Worker assets directory.
-- `local.mjs` starts Miniflare and also provides the runtime for
+- `scripts/local.mjs` starts Miniflare and also provides the runtime for
   both test suites. It reads the entry module, compatibility settings and SQLite
   storage mode from the built Worker configuration. Bun imports
   `src/utils/crypt.ts` directly to test existing links and new round trips
@@ -110,7 +114,7 @@ does not persist across restarts.
   It also checks worker loading, failure handling, salt freshness, an old
   link and interoperability with Node's native Argon2id.
 
-Knip treats `local.mjs` as a development entry point. It discovers tests
+Knip treats `scripts/local.mjs` as a development entry point. It discovers tests
 through `package.json` and the Worker
 through the Cloudflare configuration. Its Vite integration discovers the
 Start router and route tree. Run `bun run knip --debug` to inspect

@@ -1,8 +1,8 @@
-import stylesheet from "../../static/styles.css?url";
+import stylesheet from "../styles.css?url";
 import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-router";
-import Header from "../../components/Header";
-import Footer from "../../components/Footer";
-import Error404 from "../../components/Error404";
+import Header from "../components/Header";
+import Footer from "../components/Footer";
+import Error404 from "../components/Error404";
 
 export const Route = createRootRoute({
   head: () => ({

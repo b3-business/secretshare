@@ -2,7 +2,7 @@ import { argon2Sync, createDecipheriv } from "node:crypto";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
-import { localWorker } from "./local.mjs";
+import { localWorker } from "../scripts/local.mjs";
 
 const secret = "synthetic-message-93b1";
 const passphrase = "synthetic-passphrase-41cf";
