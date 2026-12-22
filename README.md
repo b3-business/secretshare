@@ -26,6 +26,15 @@ Opening the page costs no views. **A wrong passphrase uses a view.** If the
 passphrase prompt is unexpected, ask for the full link before continuing.
 Use **Secret kopieren** to save the message before closing the page.
 
+**Build your own client**
+
+The included frontend is a reference implementation. You can use the
+[HTTP API](#http-api) directly from your own frontend, CLI or integration.
+Encrypt the message locally before calling `POST /api/create` and decrypt
+the response from `POST /api/secret/:uuid` locally. Keep keys and passphrases
+out of API requests. Each successful retrieval counts as a view, so fetch
+only when the recipient is ready to read.
+
 ## Deployment
 
 Choose [Cloudflare Workers](#cloudflare-workers) for managed hosting or
