@@ -5,7 +5,7 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
 const builtAt = new Date();
-const buildLabel = new Intl.DateTimeFormat("de-DE", {
+const buildLabel = (locale: string) => new Intl.DateTimeFormat(locale, {
   timeZone: "Europe/Berlin",
   day: "2-digit",
   month: "2-digit",
@@ -17,7 +17,7 @@ const buildLabel = new Intl.DateTimeFormat("de-DE", {
 
 export default defineConfig(({ mode }) => ({
   define: {
-    __BUILD_TIME__: JSON.stringify({ iso: builtAt.toISOString(), label: buildLabel }),
+    __BUILD_TIME__: JSON.stringify({ iso: builtAt.toISOString(), label: buildLabel("de-DE"), english: buildLabel("en-GB") }),
   },
   resolve: { tsconfigPaths: true },
   plugins: [

@@ -1,4 +1,6 @@
+import { useTranslation } from "react-i18next";
 export default function NewSecretLink() {
+  const { t } = useTranslation();
   return (
     <a
       href="/create"
@@ -18,7 +20,7 @@ export default function NewSecretLink() {
       >
         <path d="M20 12H4m7-7-7 7 7 7" />
       </svg>
-      Neues Secret erstellen
+      {t("new")}
     </a>
   );
 }

@@ -1,11 +1,13 @@
+import { usePageTranslation } from "../i18n";
 import { useEffect, useState } from "react";
 import submit from "@/src/formHandler/fetch";
 import SecretForm from "./SecretForm";
 
 export default function FetchSecret({ uuid }: { uuid: string }) {
+  const { t } = usePageTranslation();
   const [hash, setHash] = useState<string>();
   useEffect(() => setHash(window.location.hash), [uuid]);
-  if (hash === undefined) return <title>Secret abrufen – SecretShare</title>;
+  if (hash === undefined) return <title>{t("fetch") + " – SecretShare"}</title>;
   const encoded = new URLSearchParams(hash.slice(1)).get(
     "encryptionKey",
   );
@@ -18,25 +20,24 @@ export default function FetchSecret({ uuid }: { uuid: string }) {
   } catch {
     return (
       <main>
-        <title>Link unvollständig – SecretShare</title>
-        <h1>Link unvollständig</h1>
-        <p>Bitte die Absenderin oder den Absender um den vollständigen Link.</p>
+        <title>{t("incomplete") + " – SecretShare"}</title>
+        <h1>{t("incomplete")}</h1>
+        <p>{t("ask")}</p>
       </main>
     );
   }
   return (
     <SecretForm
-      title="Secret abrufen"
-      action="Secret abrufen"
+      title={t("fetch")}
+      action={t("fetch")}
       describedBy={key ? "views" : "views warning"}
-      loading="Wird abgerufen …"
+      loading={t("loading")}
       submit={(data) => submit(data, uuid, key)}
     >
       {(field) => (
         <>
           <p id="views">
-            Erst wenn du auf „Secret abrufen“ drückst, zählt ein Abruf. Beim letzten
-            Abruf wird das Secret auf dem Server gelöscht.
+            {t("views")}
           </p>
           {!key && (
             <>
@@ -49,7 +50,7 @@ export default function FetchSecret({ uuid }: { uuid: string }) {
                   autoComplete="off"
                 />
               </label>
-              <small id="warning">Auch eine falsche Passphrase verbraucht einen Abruf.</small>
+              <small id="warning">{t("warning")}</small>
             </>
           )}
         </>

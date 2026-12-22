@@ -22,7 +22,7 @@ async function fixture(t: TestContext, options: BrowserContextOptions = {}) {
   const { origin } = await runtime.ready;
   const browser = await chromium.launch();
   t.after(() => browser.close());
-  const context = await browser.newContext({ ...options, serviceWorkers: "block" });
+  const context = await browser.newContext({ locale: "de-DE", ...options, serviceWorkers: "block" });
   context.setDefaultTimeout(10000);
   const requests: {
     url: string;
@@ -368,4 +368,51 @@ test("Responsive layout from 300px through desktop with touch and keyboard", asy
   await checkBackLink(page);
   await page.getByRole("link", { name: "Neues Secret erstellen" }).tap();
   await page.waitForURL(origin + "/create");
+});
+
+test("Language changes preserve inputs, results and the decryption fragment", async (t) => {
+  const { page } = await fixture(t);
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await page.getByLabel("Maximale Abrufe").fill("2");
+  await page.getByLabel("Sprache").selectOption("en");
+  await page.getByRole("heading", { name: "Share a secret" }).waitFor();
+  assert.equal(await page.title(), "Share a secret – SecretShare");
+  assert.equal(await page.locator("html").getAttribute("lang"), "en");
+  assert.equal(await page.getByLabel("Maximum views").inputValue(), "2");
+  assert.equal(await page.locator("textarea").inputValue(), secret);
+  await page.getByRole("button", { name: "Create link" }).click();
+  await page.getByText(/24 hours.*2 views/).waitFor();
+  await page.getByRole("button", { name: "Show link" }).click();
+  const link = await page.locator("textarea").inputValue();
+  assert.match(link, /#&encryptionKey=/);
+  await page.goto(link);
+  await page.getByLabel("Language").selectOption("de");
+  assert.equal(page.url(), link);
+  await page.getByRole("button", { name: "Secret abrufen" }).click();
+  await page.getByText("Verbleibende Abrufe: 1").waitFor();
+  await page.getByLabel("Sprache").selectOption("en");
+  await page.getByText("1 view left.").waitFor();
+  assert.equal(await page.locator("textarea").inputValue(), secret);
+  await page.goto(link.split("#")[0] + "#&encryptionKey=!");
+  await page.reload();
+  await page.getByRole("heading", { name: "Incomplete link" }).waitFor();
+  await page.getByRole("link", { name: "SecretShare" }).click();
+  await page.getByRole("heading", { name: "Share a secret" }).waitFor();
+  assert.deepEqual(errors, []);
+});
+
+test("Browser language applies until a manual choice overrides it", async (t) => {
+  const { page } = await fixture(t, { locale: "en-GB" });
+  await page.getByRole("heading", { name: "Share a secret" }).waitFor();
+  assert.equal(await page.evaluate(() => localStorage.getItem("language")), null);
+  await page.getByLabel("Language").selectOption("de");
+  await page.reload();
+  await page.getByRole("heading", { name: "Secret teilen" }).waitFor();
+  assert.equal(await page.getByLabel("Sprache").inputValue(), "de");
+});
+
+test("Unsupported browser languages fall back to German", async (t) => {
+  const { page } = await fixture(t, { locale: "fr-FR" });
+  assert.equal(await page.getByLabel("Sprache").inputValue(), "de");
 });

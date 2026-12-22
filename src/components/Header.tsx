@@ -1,6 +1,8 @@
+import { useTranslation } from "react-i18next";
 export default function Header() {
+  const { t, i18n } = useTranslation();
   return (
-    <header>
+    <header className="flex flex-wrap items-center justify-between gap-2">
       <a href="/create">
         <svg
           aria-hidden="true"
@@ -19,6 +21,15 @@ export default function Header() {
         </svg>
         SecretShare
       </a>
+      <select className="w-auto! mt-0!" aria-label={t("language")} value={i18n.language}
+        onChange={(event) => {
+          const language = event.currentTarget.value;
+          void i18n.changeLanguage(language);
+          try { localStorage.setItem("language", language); } catch { /* Storage is optional. */ }
+        }}>
+        <option lang="de" value="de">Deutsch</option>
+        <option lang="en" value="en">English</option>
+      </select>
     </header>
   );
 }

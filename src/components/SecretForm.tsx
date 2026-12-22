@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useState, useRef, useEffect, type ReactNode } from "react";
 import type { FieldName, FormResult } from "@/src/formHandler/result";
 import NewSecretLink from "./NewSecretLink";
@@ -25,6 +26,7 @@ export default function SecretForm({
   action: string;
   loading: string;
 }) {
+  const { t } = useTranslation();
   // Never enable native submission of plaintext before React takes over.
   const [hydrated, setHydrated] = useState(false);
   useEffect(() => setHydrated(true), []);
@@ -52,10 +54,10 @@ export default function SecretForm({
   if (msg?.type === "error" && msg.terminal) {
     return (
       <main>
-        <title>Secret nicht verfügbar – SecretShare</title>
+        <title>{t("unavailable") + " – SecretShare"}</title>
         <NewSecretLink />
-        <h1>Secret nicht verfügbar</h1>
-        <p ref={alert} tabIndex={-1} role="alert">{msg.text}</p>
+        <h1>{t("unavailable")}</h1>
+        <p ref={alert} tabIndex={-1} role="alert">{msg.text(t)}</p>
       </main>
     );
   }
@@ -65,7 +67,7 @@ export default function SecretForm({
       <Result
         link={created}
         value={created ? msg.secretLink : msg.secret}
-        info={msg.extraInfo}
+        info={msg.extraInfo(t)}
       />
     );
   }
@@ -89,9 +91,7 @@ export default function SecretForm({
           } catch {
             setMessage({
               type: "error",
-              text:
-                action +
-                " fehlgeschlagen. Prüfe deine Verbindung und versuche es erneut.",
+              text: (t) => t("network"),
             });
           } finally {
             setBusy(false);
@@ -101,7 +101,7 @@ export default function SecretForm({
         <fieldset disabled={!hydrated || busy}>{children(field)}</fieldset>
         {error && (
           <p id="form-error" ref={alert} tabIndex={-1} role="alert">
-            {error}
+            {error(t)}
           </p>
         )}
         <span className="sr-only" role="status">{busy ? loading : ""}</span>
@@ -128,12 +128,13 @@ function Result({
   value: string;
   info?: string;
 }) {
+  const { t } = useTranslation();
   const title = useRef<HTMLHeadingElement>(null);
   const [revealed, setRevealed] = useState(false);
   const [copyBlocked, setCopyBlocked] = useState(false);
   const autoCopied = useRef(false);
   const masked = link && !revealed;
-  const toggleLabel = masked ? "Link anzeigen" : "Link verbergen";
+  const toggleLabel = masked ? t("show") : t("hide");
   const [status, setStatus] = useState({ text: "", sequence: 0 });
   function announce(text: string) {
     setStatus((previous) => ({ text, sequence: previous.sequence + 1 }));
@@ -143,10 +144,10 @@ function Result({
     try {
       await navigator.clipboard.writeText(value);
       setCopyBlocked(false);
-      announce(name + " kopiert.");
+      announce("copied");
     } catch {
       setCopyBlocked(true);
-      announce("Kopieren blockiert.");
+      announce("blocked");
     }
   }
   useEffect(() => {
@@ -158,10 +159,10 @@ function Result({
   }, []);
   return (
     <main>
-      <title>{link ? "Link erstellt – SecretShare" : "Secret entschlüsselt – SecretShare"}</title>
+      <title>{link ? t("created") + " – SecretShare" : t("decrypted") + " – SecretShare"}</title>
       <NewSecretLink />
       <h1 ref={title} tabIndex={-1}>
-        {link ? "Link erstellt" : "Secret entschlüsselt"}
+        {link ? t("created") : t("decrypted")}
       </h1>
       <p>{info}</p>
       <label htmlFor="result-value">{name}</label>
@@ -171,7 +172,7 @@ function Result({
           rows={link ? 5 : 6}
           readOnly
           value={masked ? "****************" : value}
-          aria-label={masked ? "Link verborgen" : undefined}
+          aria-label={masked ? t("hidden") : undefined}
           spellCheck={false}
           onFocus={(e) => { if (!masked) e.currentTarget.select(); }}
           onCopy={masked ? (e) => e.preventDefault() : undefined}
@@ -221,13 +222,13 @@ function Result({
           <rect x="8" y="8" width="13" height="13" rx="2" />
           <path d="M15 5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2" />
         </svg>
-        {name} kopieren
+        {t("copy", { name })}
       </button>
       <p role="status">
-        <span key={status.sequence}>{status.text}</span>
+        <span key={status.sequence}>{status.text && t(status.text, { name })}</span>
         {copyBlocked && (masked
-          ? " Blende den Link ein und kopiere ihn manuell."
-          : " Markiere den Text und kopiere ihn manuell.")}
+          ? " " + t("manualLink")
+          : " " + t("manual"))}
       </p>
       {link && (
         <div className="mt-4">
@@ -240,7 +241,7 @@ function Result({
             aria-describedby={masked ? "open-link-hint" : undefined}
             className={`mt-0 inline-flex items-center gap-1.5 ${masked ? "cursor-not-allowed text-slate-500 no-underline" : ""}`}
           >
-            Link öffnen (neuer Tab)
+            {t("open")}
             <svg
               aria-hidden="true"
               width="16"
@@ -257,7 +258,7 @@ function Result({
           </a>
           {masked && (
             <small id="open-link-hint" className="mt-1">
-              Der Link ist verborgen. Blende ihn mit dem Auge ein, um ihn zu öffnen.
+              {t("hint")}
             </small>
           )}
         </div>

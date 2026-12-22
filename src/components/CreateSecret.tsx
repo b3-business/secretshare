@@ -1,21 +1,23 @@
+import { usePageTranslation } from "../i18n";
 import { useState } from "react";
 import { MAX_DAYS, MAX_SECRET_KB, MAX_VIEWS } from "@/src/api";
 import submit from "@/src/formHandler/create";
 import SecretForm from "./SecretForm";
 
 export default function CreateSecret() {
+  const { t } = usePageTranslation();
   const [custom, setCustom] = useState(false);
   const [password, setPassword] = useState(false);
   return (
     <SecretForm
-      title="Secret teilen"
+      title={t("share")}
       submit={submit}
-      action="Link erstellen"
-      loading="Wird verschlüsselt …"
+      action={t("create")}
+      loading={t("encrypting")}
     >
       {(field) => (
         <>
-          <p>Dein Browser verschlüsselt den Inhalt vor dem Senden.</p>
+          <p>{t("intro")}</p>
           <label>
             Secret
             <textarea
@@ -25,26 +27,26 @@ export default function CreateSecret() {
               spellCheck={false}
               autoCapitalize="off"
               autoCorrect="off"
-              placeholder="Passwort, Token oder Nachricht"
+              placeholder={t("placeholder")}
             />
           </label>
-          <small id="size">{`Bis zu etwa ${MAX_SECRET_KB} KB`}</small>
+          <small id="size">{t("size", { kb: MAX_SECRET_KB })}</small>
           <div className="pair">
             <label>
-              Gültig für
+              {t("duration")}
               <select
                 name="duration"
                 aria-describedby="limits"
                 onChange={(e) => setCustom(e.currentTarget.value === "custom")}
               >
-                <option value="24">24 Stunden</option>
-                <option value="1">1 Stunde</option>
-                <option value="168">7 Tage</option>
-                <option value="custom">Eigene Dauer</option>
+                <option value="24">{t("day")}</option>
+                <option value="1">{t("hour")}</option>
+                <option value="168">{t("week")}</option>
+                <option value="custom">{t("custom")}</option>
               </select>
             </label>
             <label>
-              Maximale Abrufe
+              {t("maxViews")}
               <input
                 {...field("viewCount", "limits")}
                 type="number"
@@ -58,18 +60,17 @@ export default function CreateSecret() {
           {custom && (
             <div className="pair">
               <label>
-                Stunden
+                {t("hours")}
                 <input {...field("h")} type="number" max={MAX_DAYS * 24} min="0" defaultValue="0" />
               </label>
               <label>
-                Minuten
+                {t("minutes")}
                 <input {...field("m")} type="number" min="0" max="59" defaultValue="30" />
               </label>
             </div>
           )}
           <p id="limits">
-            Das Secret wird gelöscht, sobald die Zeit abläuft oder das Abruflimit
-            erreicht ist.
+            {t("limits")}
           </p>
           <label className="check">
             <input
@@ -79,7 +80,7 @@ export default function CreateSecret() {
               checked={password}
               onChange={(e) => setPassword(e.currentTarget.checked)}
             />
-            Eigene Passphrase verwenden
+            {t("password")}
           </label>
           {password && (
             <label>
@@ -94,8 +95,8 @@ export default function CreateSecret() {
           )}
           <small id="key-info">
             {password
-              ? "Teile die Passphrase getrennt vom Link."
-              : "Der Link enthält den Schlüssel. Wer ihn hat, kann das Secret lesen."}
+              ? t("separate")
+              : t("key")}
           </small>
         </>
       )}

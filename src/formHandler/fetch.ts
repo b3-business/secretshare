@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import { safeParse } from "valibot";
 import { secretId, secretResponse } from "@/src/api.ts";
 import { decrypt, DerivationError } from "@/src/utils/crypt.ts";
@@ -9,7 +10,7 @@ export default async function onSubmit(
   encryptionKey: string | null,
 ): Promise<FormResult> {
   if (!secretId.test(uuid)) {
-    return { type: "error", terminal: true, text: "Der Link ist ungültig." };
+    return { type: "error", terminal: true, text: (t) => t("invalid") };
   }
   const response = await fetch(`/api/secret/${uuid}`, {
     method: "POST",
@@ -20,23 +21,20 @@ export default async function onSubmit(
     return {
       type: "error",
       terminal: true,
-      text: "Der Link ist ungültig, abgelaufen oder aufgebraucht. Bitte um einen neuen Link.",
+      text: (t) => t("expired"),
     };
   }
   if (response.status === 429) {
     return {
       type: "error",
-      text: "Zu viele Abrufe. Bitte warte eine Minute und versuche es erneut.",
+      text: (t) => t("fetchLimit"),
     };
   }
   if (response.status !== 200) throw new Error();
   const result = safeParse(secretResponse, await response.json());
   if (!result.success) throw new Error();
   const data = result.output;
-  const remaining =
-    data.viewsLeft === 0
-      ? "Keine weiteren Abrufe möglich."
-      : `Verbleibende Abrufe: ${data.viewsLeft}`;
+  const remaining = (t: TFunction) => t("remaining", { count: data.viewsLeft });
   let secret: string | false | undefined;
   try {
     secret = await decrypt(
@@ -50,7 +48,7 @@ export default async function onSubmit(
     return {
       type: "error",
       terminal: data.viewsLeft === 0,
-      text: `${error.message} Dieser Abruf wurde gezählt. ${remaining}`,
+      text: (t) => [t("argon"), t("counted"), remaining(t)].join(" "),
     };
   }
   if (!secret) {
@@ -58,7 +56,11 @@ export default async function onSubmit(
       type: "error",
       terminal: data.viewsLeft === 0,
       field: encryptionKey ? undefined : "passphrase",
-      text: `Entschlüsselung fehlgeschlagen. ${remaining} ${data.viewsLeft === 0 ? "Bitte um einen neuen Link." : encryptionKey ? "Prüfe den Link." : "Prüfe die Passphrase."}`,
+      text: (t) => [
+        t("failed"),
+        remaining(t),
+        t(data.viewsLeft === 0 ? "retry" : encryptionKey ? "checkLink" : "checkPassword"),
+      ].join(" "),
     };
   }
   return { type: "secretFetch", secret, extraInfo: remaining };
