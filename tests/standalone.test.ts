@@ -1,0 +1,55 @@
+import { test } from "bun:test";
+import assert from "node:assert/strict";
+import { copyFileSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+test("isolated binary serves assets and persists a single atomic view across restart", async () => {
+  const cwd = mkdtempSync(join(tmpdir(), "secretshare-"));
+  const binary = join(cwd, "secretshare");
+  copyFileSync("dist/secretshare", binary);
+  async function run(check: (origin: string) => Promise<void>) {
+    const child = Bun.spawn([binary], {
+      cwd, env: { PORT: "0" }, stdout: "pipe", stderr: "inherit",
+    });
+    try {
+      const { value } = await child.stdout.getReader().read();
+      await check(new TextDecoder().decode(value).trim());
+    } finally {
+      child.kill();
+      await child.exited;
+    }
+  }
+  let link = "";
+  try {
+    await run(async origin => {
+      const page = await fetch(origin + "create");
+      assert.equal(page.status, 200);
+      const html = await page.text();
+      assert.ok(html.includes("<textarea"));
+      const paths = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)];
+      assert.ok(paths.length);
+      for (const [, path] of paths) {
+        const asset = await fetch(new URL(path, origin));
+        assert.match(asset.headers.get("content-type") ?? "", path.endsWith(".css") ? /css/ : /javascript/);
+        assert.ok((await asset.text()).length);
+      }
+      const result = await fetch(origin + "api/create", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          encryptedSecret: Buffer.alloc(17).toString("base64"),
+          iv: { ...new Uint8Array(12) }, expireIn: -1, allowedViews: 1,
+        }),
+      });
+      assert.equal(result.status, 201);
+      link = (await result.json() as { link: string }).link;
+    });
+    await run(async origin => {
+      const take = () => fetch(origin + "api/secret/" + link, { method: "POST" });
+      const responses = await Promise.all([take(), take()]);
+      assert.deepEqual(responses.map(r => r.status).sort(), [200, 404]);
+    });
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+});

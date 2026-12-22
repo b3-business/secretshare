@@ -1,6 +1,6 @@
 const MAX_BODY_BYTES = 64 * 1024;
 
-export async function readBody(request) {
+export async function readBody(request: Request) {
   if (!request.body) return "";
 
   const reader = request.body.getReader();

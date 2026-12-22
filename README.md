@@ -72,6 +72,31 @@ bun run dev
 Open the local URL printed in your terminal. The command builds once and
 starts Miniflare. Restart it after edits. Local secrets disappear on restart.
 
+## Standalone server
+
+After installing dependencies, run the following commands.
+
+```sh
+bun run build:bun
+./dist/secretshare
+```
+
+Open http://127.0.0.1:3000/create. Copy just the executable to a machine
+with the same OS and architecture. It embeds the UI and server and needs
+no Bun installation or Cloudflare services. Run `bun run test:bun` to rebuild
+and test the isolated executable across a restart.
+
+Set `HOST` and `PORT` to change the listener. Set `DATABASE_PATH` to a
+persistent writable SQLite file (default `./secretshare.sqlite`). Use one
+process. Reads enforce expiry immediately and remove the final view
+atomically. Cleanup runs on startup and every minute. Per-IP limits
+(10 creates and 60 reads per minute) reset on restart.
+
+For public use, terminate HTTPS at a reverse proxy. Set `TRUST_PROXY=1`
+only when the proxy is the sole client of the listener and overwrites
+`X-Forwarded-Proto` and `X-Real-IP`. Preserve the original Host header.
+Disable request logging for secret URLs at the proxy.
+
 ## Local checks
 
 GitHub Actions is disabled for this repository. Run these checks locally
@@ -94,7 +119,7 @@ Both test suites and their shared test helpers live in `tests/`.
 - The Cloudflare CLI runs Vite with TanStack Start and React. The build
   generates `src/routeTree.gen.ts` from `src/routes/`. Keep the generated tree
   in version control and rebuild after adding or renaming routes.
-- `src/worker/index.js` handles HTTPS, the root redirect and the JSON API. It hands
+- `src/worker/handle.ts` handles HTTPS, the root redirect and the JSON API. It hands
   page requests to Start with a per-request nonce for the hydration scripts.
   `src/router.tsx` creates a router for each request. The secret page reads
   the fragment after hydration and only submits on user interaction.

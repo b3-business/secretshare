@@ -1,4 +1,5 @@
 {
+  "exclude": ["node_modules", "dist", "src/worker/index.ts"],
   "compilerOptions": {
     "types": ["vite/client"],
     "jsx": "react-jsx",

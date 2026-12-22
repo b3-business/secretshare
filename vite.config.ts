@@ -15,15 +15,15 @@ const buildLabel = new Intl.DateTimeFormat("de-DE", {
   timeZoneName: "short",
 }).format(builtAt);
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   define: {
     __BUILD_TIME__: JSON.stringify({ iso: builtAt.toISOString(), label: buildLabel }),
   },
   resolve: { tsconfigPaths: true },
   plugins: [
-    cloudflare({ viteEnvironment: { name: "ssr" } }),
+    mode !== "standalone" && cloudflare({ viteEnvironment: { name: "ssr" } }),
     tailwindcss(),
     tanstackStart(),
     react(),
   ],
-});
+}));

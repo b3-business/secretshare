@@ -1,5 +1,5 @@
 {
   "$schema": "./node_modules/knip/schema.json",
-  "entry": ["scripts/local.ts"],
+  "entry": ["scripts/local.ts", "src/standalone.ts"],
   "includeEntryExports": true
 }
