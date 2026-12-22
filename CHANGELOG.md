@@ -1,5 +1,11 @@
 # secretshare
 
+## 2.0.1
+
+### Patch Changes
+
+- Fix the alignment and spacing of the language selector arrow on mobile and desktop. No migration is required.
+
 ## 2.0.0
 
 ### Major Changes
