@@ -88,8 +88,9 @@ Both test suites and their shared test helpers live in `tests/`.
   page requests to Start with a per-request nonce for the hydration scripts.
   `src/router.tsx` creates a router for each request. The secret page reads
   the fragment after hydration and only submits on user interaction.
-- Vite builds the client and server bundles, processes Tailwind CSS via
-  PostCSS and copies `public/` into the Worker assets directory.
+- Vite builds the client and server bundles, processes Tailwind CSS v4 with
+  `@tailwindcss/vite` and copies `public/` into the Worker assets directory.
+  Define theme colors in the `@theme` block in `src/styles.css`.
 - `scripts/local.mjs` starts Miniflare and also provides the runtime for
   both test suites. It reads the entry module, compatibility settings and SQLite
   storage mode from the built Worker configuration. Bun imports
