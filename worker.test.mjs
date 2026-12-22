@@ -1,12 +1,10 @@
-import test from "node:test";
+import { test } from "bun:test";
 import assert from "node:assert/strict";
-import { localWorker } from "./local.mjs";
+import { testWorker, waitForRateWindow } from "./test-runtime.mjs";
 import { encrypt, decrypt } from "./src/utils/crypt.ts";
 
-test("Start renders pages and serves assets with a fresh script nonce", async (t) => {
-  const runtime = localWorker();
-  t.after(() => runtime.dispose());
-  const get = (path) => runtime.dispatchFetch("https://example.test" + path);
+test("Start renders pages and serves assets with a fresh script nonce", async () => {
+  const { request: get } = await testWorker();
   const create = await get("/create");
   assert.equal(create.status, 200);
   assert.equal(create.headers.get("cache-control"), "no-store");
@@ -27,7 +25,7 @@ test("Start renders pages and serves assets with a fresh script nonce", async (t
     const asset = await get(path);
     assert.equal(asset.status, 200);
     assert.match(asset.headers.get("content-type"), /javascript|css/);
-    await asset.body.cancel();
+    assert.ok((await asset.arrayBuffer()).byteLength > 0);
   }
   const secret = await get("/secret/example");
   assert.equal(secret.status, 200);
@@ -46,16 +44,13 @@ test("Decrypt existing links and reject incorrect passphrases", async () => {
   assert.equal(await decrypt(ciphertext, iv, "wrong passphrase"), false);
 });
 
-test("Worker round trip, concurrent views and expiry", async (t) => {
+test("Worker round trip, concurrent views and expiry", async () => {
   // Inspect alarm state only in the test runtime.
-  const runtime = localWorker(`
+  const { runtime, request: get } = await testWorker(`
     Secret.prototype.fetch = async function () {
       return Response.json(await this.ctx.storage.getAlarm());
     };
   `);
-  t.after(() => runtime.dispose());
-  const get = (path, options) =>
-    runtime.dispatchFetch("https://example.test" + path, options);
   const payload = await encrypt("test passphrase", "synthetic secret");
   async function create(expireIn, allowedViews) {
     const response = await get("/api/create", {
@@ -100,22 +95,17 @@ test("Worker round trip, concurrent views and expiry", async (t) => {
   assert.equal((await consume(expired)).status, 404);
 });
 
-test("Per-IP limits separate create and retrieval attempts", async (t) => {
-  const runtime = localWorker();
-  t.after(() => runtime.dispose());
+test("Per-IP limits separate create and retrieval attempts", async () => {
+  const { request } = await testWorker();
   const post = (path, ip = "192.0.2.1") =>
-    runtime.dispatchFetch("https://example.test" + path, {
+    request(path, {
       method: "POST",
       headers: { "CF-Connecting-IP": ip },
     });
   const create = "/api/create";
   const retrieve = "/api/secret/" + crypto.randomUUID();
   for (const [path, limit, status] of [[create, 10, 415], [retrieve, 60, 404]]) {
-    // Miniflare resets counters at whole minutes. Keep the burst in one window.
-    const remaining = 60_000 - (Date.now() % 60_000);
-    if (remaining < 2_000) {
-      await new Promise((resolve) => setTimeout(resolve, remaining + 10));
-    }
+    await waitForRateWindow();
     for (let i = 0; i < limit; i++) {
       assert.equal((await post(path)).status, status);
     }
@@ -125,5 +115,5 @@ test("Per-IP limits separate create and retrieval attempts", async (t) => {
     assert.equal(blocked.headers.get("cache-control"), "no-store");
     assert.equal((await post(path, "192.0.2.2")).status, status);
   }
-  assert.equal((await runtime.dispatchFetch("https://example.test/create")).status, 200);
+  assert.equal((await request("/create")).status, 200);
 });

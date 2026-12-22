@@ -37,6 +37,7 @@ bun install --frozen-lockfile
 bun run knip
 bun run build
 bun run typecheck
+bun run test:install
 bun run test
 bun run dev
 ```
@@ -59,10 +60,26 @@ does not persist across restarts.
 - Vite builds the client and server bundles, processes Tailwind CSS via
   PostCSS and copies `public/` into the Worker assets directory.
 - `local.mjs` starts Miniflare and also provides the runtime for
-  `test.mjs`. It reads the entry module, compatibility settings and SQLite
-  storage mode from the built Worker configuration. Node imports
+  both test suites. It reads the entry module, compatibility settings and SQLite
+  storage mode from the built Worker configuration. Bun imports
   `src/utils/crypt.ts` directly to test existing links and new round trips
   with synthetic data.
+
+### Test commands
+
+- `bun run test` runs both suites.
+- `bun run test:api` runs the Bun integration tests, including Durable Object
+  alarms, concurrent reads, expiry and rate limits. Bun imports the TypeScript
+  crypto module directly. Requests use HTTP on Miniflare’s loopback port
+  with redirects disabled. The redirect test sets a non-local Host header
+  and checks Location without making a TLS connection. This suite needs
+  no browser installation.
+- `bun run test:install` installs the Chromium headless shell for Playwright.
+  Run it after updating Playwright. On fresh Linux runners CI adds
+  `--with-deps` to install system libraries.
+- `bun run test:e2e` runs Playwright separately under Node. It starts its own
+  loopback Worker, exercises generated links and custom passphrases, and
+  checks request URLs, headers and bodies for the synthetic values.
 
 Knip treats `local.mjs` as a development entry point. It discovers tests
 through `package.json` and the Worker
@@ -75,6 +92,7 @@ discovery after build changes.
 - POST /api/create requires application/json and exactly four fields.
   encryptedSecret is canonical Base64 with ciphertext and a 16-byte GCM
   tag. iv is a JSON object with indices 0 through 11 and byte values.
+  The current validator also normalizes a 12-byte array to this object.
   expireIn is an integer from 1 through 31,536,000,000 ms (365 days)
   or -1 for one day. allowedViews is an integer from 1 through 10,000.
   The streaming request limit is 64 KiB including JSON. Success returns

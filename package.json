@@ -6,8 +6,11 @@
     "build": "cf build",
     "typecheck": "tsc --noEmit",
     "knip": "knip",
-    "test": "node --test test.mjs",
-    "dev": "bun run build && node local.mjs"
+    "test": "bun run test:api && bun run test:e2e",
+    "dev": "bun run build && node local.mjs",
+    "test:api": "bun test ./worker.test.mjs ./api.test.mjs",
+    "test:e2e": "node --test browser.e2e.mjs",
+    "test:install": "playwright install --only-shell chromium"
   },
   "dependencies": {
     "@tanstack/react-router": "^1.171.0",
@@ -28,6 +31,7 @@
     "postcss": "^8.5.35",
     "tailwindcss": "3",
     "typescript": "^7.1.2",
-    "vite": "^8.4.5"
+    "vite": "^8.4.5",
+    "playwright": "^1.66.1"
   }
 }
