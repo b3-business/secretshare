@@ -16,6 +16,8 @@ test("Start renders pages and serves assets with a fresh script nonce", async (t
   assert.match(policy, /form-action 'none'/);
   const html = await create.text();
   assert.match(html, /Secret teilen/);
+  assert.match(html, /<fieldset[^>]* disabled/);
+  assert.match(html, /<button[^>]*type="submit"[^>]* disabled/);
   const scripts = html.match(/<script[^>]*>/g);
   assert.ok(scripts.length > 0);
   for (const tag of scripts) assert.ok(tag.includes(`nonce="${nonce}"`));

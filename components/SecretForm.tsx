@@ -14,6 +14,9 @@ export default function SecretForm({
   action: string;
   loading: string;
 }) {
+  // Never enable native submission of plaintext before React takes over.
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => setHydrated(true), []);
   const [busy, setBusy] = useState(false);
   const [msg, setMessage] = useState<FormResult>();
   const error = msg?.type === "error" ? msg.text : null;
@@ -55,13 +58,13 @@ export default function SecretForm({
           }
         }}
       >
-        <fieldset disabled={busy}>{children}</fieldset>
+        <fieldset disabled={!hydrated || busy}>{children}</fieldset>
         {error && (
           <p ref={alert} tabIndex={-1} role="alert">
             {error}
           </p>
         )}
-        <button type="submit" disabled={busy}>
+        <button type="submit" disabled={!hydrated || busy}>
           {busy ? loading : action}
         </button>
       </form>
