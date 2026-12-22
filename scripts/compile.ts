@@ -1,3 +1,4 @@
+import { rmSync } from "node:fs";
 import { $ } from "bun";
 
 const files = Array.from(new Bun.Glob("**/*").scanSync({ cwd: "dist/client" }))
@@ -13,8 +14,10 @@ await Bun.write("dist/main.ts", `
 `);
 
 if (Bun.argv.includes("--all")) {
+  // Remove the discontinued Intel Mac artifact from previous builds.
+  rmSync("dist/release/secretshare-darwin-x64", { force: true });
   for (const os of ["linux", "darwin", "windows"]) {
-    for (const arch of ["x64", "arm64"]) {
+    for (const arch of os === "darwin" ? ["arm64"] : ["x64", "arm64"]) {
       const target = `bun-${os}-${arch}`;
       const outfile = `dist/release/secretshare-${os}-${arch}${os === "windows" ? ".exe" : ""}`;
       await $`bun build --compile --target=${target} dist/main.ts --outfile ${outfile}`;

@@ -66,7 +66,8 @@ bun run build:bun
 Open [the local app](http://127.0.0.1:3000/create). On Windows, run
 `.\dist\secretshare.exe`. To build for another machine, run
 `bun run build:bun:all` and copy the matching executable from `dist/release/`
-(Linux, macOS/Darwin or Windows, x64 or ARM64). The executable includes the UI
+(Linux and Windows on x64 or ARM64, macOS/Darwin on ARM64 only).
+The executable includes the UI
 and runtime. The server needs no separate Bun or Node.js installation.
 
 - **Storage:** Run one process. Set `DATABASE_PATH` to a persistent SQLite file

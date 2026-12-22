@@ -49,13 +49,14 @@ API suite, asset loading, restart persistence and concurrent consumption.
 ## Standalone binaries
 
 - `bun run build:bun` builds for the host. `bun run build:bun:all` runs Vite
-  once and cross-compiles all six targets. Allow network access for Bun to
+  once and cross-compiles all five targets. Allow network access for Bun to
   download missing target runtimes.
-- Inspect `dist/release/secretshare-{linux,darwin,windows}-{x64,arm64}`.
-  Windows files end in `.exe`. Darwin means macOS. Check each file's format
+- Inspect `dist/release/` for Linux and Windows (x64 and ARM64) and macOS
+  (ARM64 only). On macOS, run `codesign -v dist/release/secretshare-darwin-arm64`.
+  Windows files end in `.exe`. Check each file's format
   and architecture. Smoke-test on matching hosts with a fresh temporary
   database, including restart and one-time retrieval. Record untested targets.
-- Generate SHA-256 checksums for the six final files. With publication approval,
+- Generate SHA-256 checksums for the five final files. With publication approval,
   tag the verified commit as `v<version>` and attach the binaries, checksums
   and changelog notes to the GitHub release. Verify downloads and checksums.
   Never upload databases, environment files or the entire build directory.
