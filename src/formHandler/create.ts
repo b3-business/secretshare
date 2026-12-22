@@ -93,6 +93,12 @@ export default async function onSubmit(
     },
     body: JSON.stringify({ encryptedSecret, expireIn, allowedViews, iv }),
   });
+  if (response.status === 429) {
+    return {
+      type: "error",
+      text: "Zu viele Secrets auf einmal erstellt. Bitte warte eine Minute und versuche es erneut.",
+    };
+  }
   if (response.status !== 201) throw new Error();
   const result = safeParse(linkResponse, await response.json());
   if (!result.success) throw new Error();

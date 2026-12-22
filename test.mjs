@@ -99,3 +99,31 @@ test("Worker round trip, concurrent views and expiry", async (t) => {
   await new Promise((resolve) => setTimeout(resolve, 150));
   assert.equal((await consume(expired)).status, 404);
 });
+
+test("Per-IP limits separate create and retrieval attempts", async (t) => {
+  const runtime = localWorker();
+  t.after(() => runtime.dispose());
+  const post = (path, ip = "192.0.2.1") =>
+    runtime.dispatchFetch("https://example.test" + path, {
+      method: "POST",
+      headers: { "CF-Connecting-IP": ip },
+    });
+  const create = "/api/create";
+  const retrieve = "/api/secret/" + crypto.randomUUID();
+  for (const [path, limit, status] of [[create, 10, 415], [retrieve, 60, 404]]) {
+    // Miniflare resets counters at whole minutes. Keep the burst in one window.
+    const remaining = 60_000 - (Date.now() % 60_000);
+    if (remaining < 2_000) {
+      await new Promise((resolve) => setTimeout(resolve, remaining + 10));
+    }
+    for (let i = 0; i < limit; i++) {
+      assert.equal((await post(path)).status, status);
+    }
+    const blocked = await post(path);
+    assert.equal(blocked.status, 429);
+    assert.equal(blocked.headers.get("retry-after"), "60");
+    assert.equal(blocked.headers.get("cache-control"), "no-store");
+    assert.equal((await post(path, "192.0.2.2")).status, status);
+  }
+  assert.equal((await runtime.dispatchFetch("https://example.test/create")).status, 200);
+});

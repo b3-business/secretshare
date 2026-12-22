@@ -82,6 +82,11 @@ discovery after build changes.
 - POST /api/secret/:uuid returns secret, iv and viewsLeft or 404.
   GET and HEAD cannot consume a view. Opening the page spends no view.
 
+Cloudflare limits POST attempts per IP and edge location to 10 creates
+and 60 retrievals per minute using separate approximate counters. A shared
+IP shares these limits. HTTP 429 includes Retry-After: 60. Rejected requests
+do not consume a view. Page loads do not count.
+
 ## Privacy and transport
 
 The Worker disables Workers Logs, invocation logs, Issues, traces and

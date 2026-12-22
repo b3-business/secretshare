@@ -16,7 +16,13 @@ export function localWorker(entrySuffix = "") {
     }
     return module;
   });
+  const ratelimits = Object.fromEntries(
+    Object.entries(config.env)
+      .filter(([, binding]) => binding.type === "rate-limit")
+      .map(([name, { namespace, simple }]) => [name, { namespace_id: namespace, simple }]),
+  );
   return new Miniflare({
+    ratelimits,
     host: "127.0.0.1",
     modules,
     modulesRoot: bundle,

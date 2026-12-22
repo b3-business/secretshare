@@ -23,6 +23,12 @@ export default async function onSubmit(
       text: "Der Link ist ungültig, abgelaufen oder aufgebraucht. Bitte um einen neuen Link.",
     };
   }
+  if (response.status === 429) {
+    return {
+      type: "error",
+      text: "Zu viele Abrufe. Bitte warte eine Minute und versuche es erneut.",
+    };
+  }
   if (response.status !== 200) throw new Error();
   const result = safeParse(secretResponse, await response.json());
   if (!result.success) throw new Error();

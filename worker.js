@@ -44,6 +44,18 @@ const headers = {
   "Referrer-Policy": "no-referrer",
 };
 const empty = (status) => new Response(null, { status, headers });
+async function allowed(request, limiter) {
+  const key = request.headers.get("CF-Connecting-IP") || "unknown";
+  return (await limiter.limit({ key })).success;
+}
+
+function rateLimited() {
+  return new Response(null, {
+    status: 429,
+    headers: { ...headers, "Retry-After": "60" },
+  });
+}
+
 async function create(request, namespace) {
   const type = request.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
   if (type !== "application/json") return empty(415);
@@ -78,14 +90,16 @@ export default {
       url.protocol = "https:";
       return new Response(null, { status: 308, headers: { ...headers, Location: url.href } });
     }
-    if (path === "/api/create")
-      return request.method === "POST"
-        ? create(request, ctx.exports.Secret)
-        : empty(405);
+    if (path === "/api/create") {
+      if (request.method !== "POST") return empty(405);
+      if (!(await allowed(request, env.CREATE_LIMIT))) return rateLimited();
+      return create(request, ctx.exports.Secret);
+    }
     const prefix = "/api/secret/";
     const uuid = path.slice(prefix.length);
     if (path.startsWith(prefix) && secretId.test(uuid)) {
       if (request.method !== "POST") return empty(405);
+      if (!(await allowed(request, env.FETCH_LIMIT))) return rateLimited();
       const result = await ctx.exports.Secret.getByName(uuid).consume();
       return result ? Response.json(result, { headers }) : empty(404);
     }
