@@ -1,8 +1,8 @@
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { createInstance } from "i18next";
-import de from "./de.json";
-import en from "./en.json";
+import de from "./locales/de.json";
+import en from "./locales/en.json";
 
 export function createI18n() {
   const instance = createInstance();
