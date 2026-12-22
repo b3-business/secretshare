@@ -7,7 +7,7 @@ import {
   MAX_VIEWS,
   linkResponse,
 } from "@/src/api.ts";
-import { encrypt } from "@/src/utils/crypt.ts";
+import { DerivationError, encrypt } from "@/src/utils/crypt.ts";
 import type { FormResult } from "./result";
 
 export default async function onSubmit(
@@ -67,7 +67,13 @@ export default async function onSubmit(
     generatedKey = true;
   }
 
-  const encryptedData = await encrypt(encryptionKey, secret);
+  let encryptedData;
+  try {
+    encryptedData = await encrypt(encryptionKey, secret, generatedKey ? "generated" : "passphrase");
+  } catch (error) {
+    if (error instanceof DerivationError) return { type: "error", text: error.message };
+    throw error;
+  }
   if (encryptedData == undefined) {
     return {
       type: "error",

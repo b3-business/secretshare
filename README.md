@@ -2,11 +2,38 @@
 
 This demo shares temporary messages. TanStack Start renders the German React UI.
 Encryption and decryption run in the browser.
-It uses the original AES-GCM format with a SHA-256-derived key. Generated
-keys travel in the URL fragment (`/secret/<uuid>#&encryptionKey=...`).
-Send custom passphrases separately. Use strong random passphrases because
-the existing derivation permits fast offline guesses. Anyone with the full
-generated link can read the message. Keep links out of logs and analytics.
+The default is a random 24-byte key, Base64-encoded and hashed with
+SHA-256 as before. The key travels in the URL fragment
+(`/secret/<uuid>#&encryptionKey=...`). Anyone with that link can read
+the message. Keep links out of logs and analytics. Send strong custom
+passphrases separately. Both modes use AES-256-GCM with a fresh random
+12-byte IV and a 16-byte authentication tag.
+
+## Passphrase format and compatibility
+
+New custom passphrases use `a2id-v1.<salt>.<ciphertext-and-tag>`.
+Both fields are canonical Base64. Each encryption generates an independent
+16-byte random salt. Version 1 fixes Argon2id v19 over UTF-8 bytes with
+65,536 KiB of memory, three passes, four lanes and 32 output bytes
+([RFC 9106, section 4](https://www.rfc-editor.org/rfc/rfc9106.html#section-4),
+second profile). Changing parameters requires a new format version.
+The server sees the format and salt. It receives no key or passphrase.
+
+Unprefixed canonical Base64 selects the original SHA-256 derivation for
+generated keys and older passphrase links. Periods cannot occur in Base64.
+Older passphrases remain susceptible to fast offline guessing. Unknown
+versions and malformed envelopes fail validation. A rollback to a client
+or API predating this format will break new passphrase links.
+
+Vite bundles hash-wasm and its embedded WASM into a same-origin Web Worker.
+Only a custom submission or a versioned retrieval starts it, off the UI
+thread. Four lanes do not require four browser threads. CSP permits
+same-origin workers. The document script policy keeps its nonce and
+requires no eval permission. The separate worker asset must allow WASM
+compilation if a CSP is added to its response. The worker terminates
+after derivation or a 30-second timeout. Loading or memory failures stop
+the operation without fallback. A retrieval has already spent a view
+when the browser learns the format.
 
 ## Storage and view limits
 
@@ -30,7 +57,7 @@ and [alarm retries](https://developers.cloudflare.com/durable-objects/api/alarms
 
 ## Local checks
 
-Use Node 24+ and Bun 1.5.0. Run from the repository root.
+Use Node 24.7+ and Bun 1.5.0. Run from the repository root.
 
 ```sh
 bun install --frozen-lockfile
@@ -80,6 +107,8 @@ does not persist across restarts.
 - `bun run test:e2e` runs Playwright separately under Node. It starts its own
   loopback Worker, exercises generated links and custom passphrases, and
   checks request URLs, headers and bodies for the synthetic values.
+  It also checks worker loading, failure handling, salt freshness, an old
+  link and interoperability with Node's native Argon2id.
 
 Knip treats `local.mjs` as a development entry point. It discovers tests
 through `package.json` and the Worker
@@ -90,8 +119,8 @@ discovery after build changes.
 ## HTTP API
 
 - POST /api/create requires application/json and exactly four fields.
-  encryptedSecret is canonical Base64 with ciphertext and a 16-byte GCM
-  tag. iv is a JSON object with indices 0 through 11 and byte values.
+  encryptedSecret contains either the versioned envelope above or canonical
+  Base64 with ciphertext and a 16-byte GCM tag. iv is a JSON object with indices 0 through 11 and byte values.
   The current validator also normalizes a 12-byte array to this object.
   expireIn is an integer from 1 through 31,536,000,000 ms (365 days)
   or -1 for one day. allowedViews is an integer from 1 through 10,000.

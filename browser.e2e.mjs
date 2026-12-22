@@ -1,3 +1,4 @@
+import { argon2Sync, createDecipheriv } from "node:crypto";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
@@ -62,11 +63,13 @@ async function fixture(t) {
   }
 
   const retrieve = () => page.getByRole("button", { name: "Secret abrufen" }).click();
-  return { page, create, retrieve, checkRequests };
+  const workerLoads = () => requests.filter(r => /argon2\.worker-|\.wasm$/.test(r.url)).length;
+  const payload = () => JSON.parse(requests.findLast(r => r.url.endsWith("/api/create")).body);
+  return { page, create, retrieve, checkRequests, workerLoads, payload, origin };
 }
 
 test("Generated link decrypts once and then shows the exhausted-link error", async (t) => {
-  const { page, create, retrieve, checkRequests } = await fixture(t);
+  const { page, create, retrieve, checkRequests, workerLoads, payload } = await fixture(t);
   const link = await create();
   const encoded = new URLSearchParams(link.hash.slice(1)).get("encryptionKey");
   assert.ok(encoded);
@@ -80,18 +83,23 @@ test("Generated link decrypts once and then shows the exhausted-link error", asy
   await retrieve();
   assert.match(await page.getByRole("alert").innerText(), /aufgebraucht/);
   checkRequests(link, 2, key);
+  assert.equal(workerLoads(), 0);
+  assert.ok(!payload().encryptedSecret.includes("."));
 });
 
 test("Wrong passphrase spends one view and the correct passphrase decrypts the last", async (t) => {
-  const { page, create, retrieve, checkRequests } = await fixture(t);
+  const { page, create, retrieve, checkRequests, workerLoads, payload } = await fixture(t);
   await page.getByLabel("Maximale Abrufe").fill("2");
   await page.getByLabel("Eigene Passphrase verwenden").check();
   const password = page.getByLabel("Passphrase", { exact: true });
   await password.fill(passphrase);
   const link = await create();
   assert.equal(link.hash, "");
+  assert.equal(workerLoads(), 1);
+  verifyArgon(payload());
   await page.goto(link.href);
   await password.fill(wrong);
+  assert.equal(workerLoads(), 1);
   await retrieve();
   assert.match(await page.getByRole("alert").innerText(),
     /Entschlüsselung fehlgeschlagen.*Verbleibende Abrufe: 1/);
@@ -100,4 +108,71 @@ test("Wrong passphrase spends one view and the correct passphrase decrypts the l
   assert.equal(await page.getByRole("textbox", { name: "Secret", exact: true }).inputValue(), secret);
   await page.getByText("Keine weiteren Abrufe möglich.").waitFor();
   checkRequests(link, 2, passphrase, wrong);
+  assert.equal(workerLoads(), 3);
+});
+
+// Cross-check the browser output with Node's independent implementation.
+function verifyArgon({ encryptedSecret, iv }) {
+  const [version, salt, body] = encryptedSecret.split(".");
+  assert.equal(version, "a2id-v1");
+  const nonce = Buffer.from(salt, "base64");
+  assert.equal(nonce.length, 16);
+  const key = argon2Sync("argon2id", {
+    message: passphrase, nonce, memory: 65536, passes: 3, parallelism: 4, tagLength: 32,
+  });
+  const bytes = Buffer.from(body, "base64");
+  const decipher = createDecipheriv("aes-256-gcm", key, Buffer.from(Object.values(iv)));
+  decipher.setAuthTag(bytes.subarray(-16));
+  const result = Buffer.concat([decipher.update(bytes.subarray(0, -16)), decipher.final()]);
+  assert.ok(result.toString() === secret);
+}
+
+test("Passphrase mode loads only on submit and generates fresh salts", async (t) => {
+  const { page, create, payload, workerLoads, origin } = await fixture(t);
+  const salts = new Set();
+  for (let i = 0; i < 2; i++) {
+    if (i) {
+      await page.goto(origin + "/create");
+      await page.getByRole("textbox", { name: "Secret", exact: true }).fill(secret);
+    }
+    await page.getByLabel("Eigene Passphrase verwenden").check();
+    await page.getByLabel("Passphrase", { exact: true }).fill(passphrase);
+    assert.equal(workerLoads(), i);
+    await create();
+    salts.add(payload().encryptedSecret.split(".")[1]);
+  }
+  assert.equal(salts.size, 2);
+});
+
+test("Blocked Argon2 worker prevents creation and explains a consumed view", async (t) => {
+  const { page, create, retrieve, checkRequests } = await fixture(t);
+  await page.getByLabel("Eigene Passphrase verwenden").check();
+  const password = page.getByLabel("Passphrase", { exact: true });
+  await password.fill(passphrase);
+  const pattern = "**/argon2.worker-*.js";
+  await page.route(pattern, route => route.abort());
+  await page.getByRole("button", { name: "Link erstellen" }).click();
+  assert.match(await page.getByRole("alert").innerText(), /Argon2id.*WebAssembly/);
+  await page.unroute(pattern);
+  const link = await create();
+  await page.goto(link.href);
+  await page.route(pattern, route => route.abort());
+  await password.fill(passphrase);
+  await retrieve();
+  assert.match(await page.getByRole("alert").innerText(), /Argon2id.*Keine weiteren Abrufe/);
+  checkRequests(link, 1, passphrase);
+});
+
+test("Pre-Argon2 passphrase link decrypts without a worker", async (t) => {
+  const { page, origin, retrieve, workerLoads } = await fixture(t);
+  const response = await page.request.post(origin + "/api/create", { data: {
+    encryptedSecret: "4W0Xy/B8apgK5S5yKi+2tM8f5KyzJVUxW18U4/6FPN4nBITUtg==",
+    iv: [4, 90, 0, 12, 145, 204, 215, 241, 93, 169, 136, 130],
+    allowedViews: 1, expireIn: -1,
+  } });
+  await page.goto(origin + "/secret/" + (await response.json()).link);
+  await page.getByLabel("Passphrase", { exact: true }).fill("test passphrase");
+  await retrieve();
+  assert.ok(await page.getByRole("textbox", { name: "Secret", exact: true }).inputValue() === "synthetic secret 🔑");
+  assert.equal(workerLoads(), 0);
 });

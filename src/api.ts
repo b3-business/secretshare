@@ -1,3 +1,4 @@
+import { parseEnvelope } from "./utils/envelope.ts";
 import * as v from "valibot";
 
 export const secretId = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
@@ -21,8 +22,8 @@ const ciphertext = v.pipe(
   v.maxLength(65_536),
   v.check((value) => {
     try {
-      const bytes = atob(value);
-      return bytes.length > 16 && btoa(bytes) === value;
+      parseEnvelope(value);
+      return true;
     } catch {
       return false;
     }

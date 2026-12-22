@@ -54,6 +54,9 @@ test("Creation rejects invalid fields before storing a record", async () => {
       Buffer.alloc(16).toString("base64"),
       "!".repeat(24),
       valid.encryptedSecret + "\n",
+      "a2id-v2." + Buffer.alloc(16).toString("base64") + "." + valid.encryptedSecret,
+      "a2id-v1." + Buffer.alloc(15).toString("base64") + "." + valid.encryptedSecret,
+      "a2id-v1." + Buffer.alloc(16).toString("base64") + "." + valid.encryptedSecret + ".extra",
     ],
     iv: [
       ...[undefined, -1, 256, 1.5].map(value => ({ ...valid.iv, 0: value })),

@@ -1,6 +1,6 @@
 import { safeParse } from "valibot";
 import { secretId, secretResponse } from "@/src/api.ts";
-import { decrypt } from "@/src/utils/crypt.ts";
+import { decrypt, DerivationError } from "@/src/utils/crypt.ts";
 import type { FormResult } from "./result";
 
 export default async function onSubmit(
@@ -33,15 +33,26 @@ export default async function onSubmit(
   const result = safeParse(secretResponse, await response.json());
   if (!result.success) throw new Error();
   const data = result.output;
-  const secret = await decrypt(
-    data.secret,
-    new Uint8Array(Object.values(data.iv)),
-    encryptionKey || String(formData.get("passphrase")),
-  );
   const remaining =
     data.viewsLeft === 0
       ? "Keine weiteren Abrufe möglich."
       : `Verbleibende Abrufe: ${data.viewsLeft}`;
+  let secret: string | false | undefined;
+  try {
+    secret = await decrypt(
+      data.secret,
+      new Uint8Array(Object.values(data.iv)),
+      encryptionKey || String(formData.get("passphrase")),
+      Boolean(encryptionKey),
+    );
+  } catch (error) {
+    if (!(error instanceof DerivationError)) throw error;
+    return {
+      type: "error",
+      terminal: data.viewsLeft === 0,
+      text: `${error.message} Dieser Abruf wurde gezählt. ${remaining}`,
+    };
+  }
   if (!secret) {
     return {
       type: "error",

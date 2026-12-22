@@ -117,7 +117,7 @@ export default {
     const output = new Response(response.body, response);
     for (const [key, value] of Object.entries(headers)) output.headers.set(key, value);
     output.headers.set("Content-Security-Policy",
-      "default-src 'self'; script-src 'self' 'nonce-" + nonce + "'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'");
+      "default-src 'self'; script-src 'self' 'nonce-" + nonce + "'; worker-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'");
     return output;
   },
 };

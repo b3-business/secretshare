@@ -51,7 +51,7 @@ test("Worker round trip, concurrent views and expiry", async () => {
       return Response.json(await this.ctx.storage.getAlarm());
     };
   `);
-  const payload = await encrypt("test passphrase", "synthetic secret");
+  const payload = await encrypt("test passphrase", "synthetic secret", "generated");
   async function create(expireIn, allowedViews) {
     const response = await get("/api/create", {
       method: "POST",

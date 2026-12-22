@@ -15,6 +15,7 @@
   "dependencies": {
     "@tanstack/react-router": "^1.171.0",
     "@tanstack/react-start": "^1.170.1",
+    "hash-wasm": "4.12.0",
     "react": "19",
     "react-dom": "19",
     "valibot": "^1.6.0"
