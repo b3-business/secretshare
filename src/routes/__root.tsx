@@ -1,6 +1,7 @@
 import stylesheet from "../../static/styles.css?url";
 import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-router";
 import Header from "../../components/Header";
+import Footer from "../../components/Footer";
 import Error404 from "../../components/Error404";
 
 export const Route = createRootRoute({
@@ -18,6 +19,7 @@ export const Route = createRootRoute({
       <body className="min-w-[220px] mb-8">
         <Header />
         {children}
+        <Footer />
         <Scripts />
       </body>
     </html>

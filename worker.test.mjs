@@ -12,6 +12,13 @@ test("Start renders pages and serves assets with a fresh script nonce", async ()
   const nonce = policy.match(/'nonce-([^']+)'/)[1];
   assert.match(policy, /form-action 'none'/);
   const html = await create.text();
+  assert.ok(html.includes('href="https://github.com/b3-business/secretshare"'));
+  assert.match(html, /<footer.*Quellcode auf GitHub.*Letzter Build:/);
+  assert.equal((await get("/github.svg")).status, 200);
+  const buildTime = html.match(/<time dateTime="([^"]+)"[^>]*>([^<]+)<\/time>/i);
+  assert.ok(buildTime);
+  assert.equal(new Date(buildTime[1]).toISOString(), buildTime[1]);
+  assert.match(buildTime[2], /^\d{2}\.\d{2}\.\d{4}, \d{2}:\d{2} MES?Z$/);
   assert.match(html, /<title>Secret teilen – SecretShare<\/title>/);
   assert.match(html, /<textarea[^>]*aria-describedby="size"/);
   assert.match(html, /<small id="size">Bis zu etwa 48 KB/);
@@ -30,7 +37,9 @@ test("Start renders pages and serves assets with a fresh script nonce", async ()
   const secret = await get("/secret/example");
   assert.equal(secret.status, 200);
   assert.ok(!secret.headers.get("content-security-policy").includes(nonce));
-  assert.match(await secret.text(), /<title>Secret abrufen – SecretShare<\/title>/);
+  const secretHtml = await secret.text();
+  assert.ok(secretHtml.includes(buildTime[0]));
+  assert.match(secretHtml, /<title>Secret abrufen – SecretShare<\/title>/);
   const missing = await get("/missing");
   assert.equal(missing.status, 404);
   assert.match(await missing.text(), /<title>Seite nicht gefunden – SecretShare<\/title>/);

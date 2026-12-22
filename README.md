@@ -170,3 +170,10 @@ Roll back code against the same namespace to preserve outstanding links.
 If moving a hostname from a different store, freeze old writes and keep
 reads available until all live links expire or are consumed. There is no
 importer or fallback. Serving independent copies can reset view limits.
+
+### Footer build time
+
+Vite embeds the build timestamp in both bundles. The footer displays it
+in German local time (Europe/Berlin, MEZ or MESZ). Redeploying an existing
+bundle or rolling back preserves its original build time. The footer
+requires no Cloudflare credentials or runtime API requests.
