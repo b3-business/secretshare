@@ -35,7 +35,15 @@ async function fixture(t) {
 
   async function create() {
     await page.getByRole("button", { name: "Link erstellen" }).click();
+    const masked = page.getByRole("textbox", { name: "Link verborgen" });
+    assert.match(await masked.inputValue(), /^\*+$/);
+    assert.equal(await page.getByRole("link", { name: /Link öffnen/ }).count(), 0);
+    const toggle = page.getByRole("checkbox", { name: "Link anzeigen" });
+    await toggle.check();
     const link = new URL(await page.getByRole("textbox", { name: "Link", exact: true }).inputValue());
+    assert.equal(await page.getByRole("link", { name: /Link öffnen/ }).getAttribute("href"), link.href);
+    await toggle.uncheck();
+    assert.match(await masked.inputValue(), /^\*+$/);
     assert.equal(link.origin, origin);
     assert.match(link.pathname, /^\/secret\/[a-f0-9-]+$/);
     return link;
@@ -70,7 +78,16 @@ async function fixture(t) {
 
 test("Generated link decrypts once and then shows the exhausted-link error", async (t) => {
   const { page, create, retrieve, checkRequests, workerLoads, payload } = await fixture(t);
+  await page.evaluate(() => {
+    window.copies = [];
+    Object.defineProperty(navigator.clipboard, "writeText", {
+      value: async (value) => { window.copies.push(value); },
+    });
+  });
   const link = await create();
+  assert.deepEqual(await page.evaluate(() => window.copies), [link.href]);
+  await page.getByRole("button", { name: "Link kopieren" }).click();
+  assert.deepEqual(await page.evaluate(() => window.copies), [link.href, link.href]);
   const encoded = new URLSearchParams(link.hash.slice(1)).get("encryptionKey");
   assert.ok(encoded);
   const key = atob(encoded);
@@ -175,4 +192,15 @@ test("Pre-Argon2 passphrase link decrypts without a worker", async (t) => {
   await retrieve();
   assert.ok(await page.getByRole("textbox", { name: "Secret", exact: true }).inputValue() === "synthetic secret 🔑");
   assert.equal(workerLoads(), 0);
+});
+
+test("Blocked clipboard leaves the link masked and allows manual reveal", async (t) => {
+  const { page } = await fixture(t);
+  await page.evaluate(() => Object.defineProperty(navigator, "clipboard", { value: undefined }));
+  await page.getByRole("button", { name: "Link erstellen" }).click();
+  await page.getByText(/Blende den Link ein/).waitFor();
+  assert.match(await page.getByLabel("Link verborgen").inputValue(), /^\*+$/);
+  await page.getByLabel("Link anzeigen").check();
+  await page.getByText(/Markiere den Text/).waitFor();
+  assert.match(await page.getByRole("textbox", { name: "Link", exact: true }).inputValue(), /#&encryptionKey=/);
 });

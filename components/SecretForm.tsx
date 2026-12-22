@@ -128,6 +128,10 @@ function Result({
   info?: string;
 }) {
   const title = useRef<HTMLHeadingElement>(null);
+  const [revealed, setRevealed] = useState(false);
+  const [copyBlocked, setCopyBlocked] = useState(false);
+  const autoCopied = useRef(false);
+  const masked = link && !revealed;
   const [status, setStatus] = useState({ text: "", sequence: 0 });
   function announce(text: string) {
     setStatus((previous) => ({ text, sequence: previous.sequence + 1 }));
@@ -136,16 +140,19 @@ function Result({
   async function copy() {
     try {
       await navigator.clipboard.writeText(value);
+      setCopyBlocked(false);
       announce(name + " kopiert.");
     } catch {
-      announce(
-        "Kopieren blockiert. Markiere den Text und kopiere ihn manuell.",
-      );
+      setCopyBlocked(true);
+      announce("Kopieren blockiert.");
     }
   }
   useEffect(() => {
     title.current?.focus();
-    if (link) void copy();
+    if (link && !autoCopied.current) {
+      autoCopied.current = true;
+      void copy();
+    }
   }, []);
   return (
     <main>
@@ -159,14 +166,31 @@ function Result({
         <textarea
           rows={link ? 3 : 6}
           readOnly
-          value={value}
+          value={masked ? "****************" : value}
+          aria-label={masked ? "Link verborgen" : undefined}
           spellCheck={false}
-          onFocus={(e) => e.currentTarget.select()}
+          onFocus={(e) => { if (!masked) e.currentTarget.select(); }}
+          onCopy={masked ? (e) => e.preventDefault() : undefined}
         />
       </label>
-      <button onClick={copy}>{name} kopieren</button>
-      <p role="status"><span key={status.sequence}>{status.text}</span></p>
       {link && (
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={revealed}
+            onChange={(e) => setRevealed(e.currentTarget.checked)}
+          />
+          Link anzeigen
+        </label>
+      )}
+      <button onClick={copy}>{name} kopieren</button>
+      <p role="status">
+        <span key={status.sequence}>{status.text}</span>
+        {copyBlocked && (masked
+          ? " Blende den Link ein und kopiere ihn manuell."
+          : " Markiere den Text und kopiere ihn manuell.")}
+      </p>
+      {link && revealed && (
         <a href={value} target="_blank" rel="noreferrer">
           Link öffnen (neuer Tab)
         </a>
