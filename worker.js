@@ -1,5 +1,5 @@
 import { safeParse } from "valibot";
-import { createInput } from "./src/api.ts";
+import { createInput, secretId } from "./src/api.ts";
 import { readBody } from "./body.js";
 import { DurableObject } from "cloudflare:workers";
 import start from "@tanstack/react-start/server-entry";
@@ -82,10 +82,11 @@ export default {
       return request.method === "POST"
         ? create(request, ctx.exports.Secret)
         : empty(405);
-    const match = path.match(/^\/api\/secret\/([a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12})$/);
-    if (match) {
+    const prefix = "/api/secret/";
+    const uuid = path.slice(prefix.length);
+    if (path.startsWith(prefix) && secretId.test(uuid)) {
       if (request.method !== "POST") return empty(405);
-      const result = await ctx.exports.Secret.getByName(match[1]).consume();
+      const result = await ctx.exports.Secret.getByName(uuid).consume();
       return result ? Response.json(result, { headers }) : empty(404);
     }
     if (path.startsWith("/api/")) return empty(404);

@@ -1,5 +1,5 @@
 import { safeParse } from "valibot";
-import { secretResponse } from "@/src/api.ts";
+import { secretId, secretResponse } from "@/src/api.ts";
 import { decrypt } from "@/src/utils/crypt.ts";
 import type { FormResult } from "./result";
 
@@ -8,6 +8,9 @@ export default async function onSubmit(
   uuid: string,
   encryptionKey: string | null,
 ): Promise<FormResult> {
+  if (!secretId.test(uuid)) {
+    return { type: "error", text: "Der Link ist ungültig." };
+  }
   const response = await fetch(`/api/secret/${uuid}`, {
     method: "POST",
     cache: "no-store",

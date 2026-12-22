@@ -1,5 +1,6 @@
 import * as v from "valibot";
 
+export const secretId = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 export const MAX_VIEWS = 10_000;
 export const MAX_DURATION = 365 * 86_400_000;
 
