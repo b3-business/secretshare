@@ -229,10 +229,38 @@ function Result({
           ? " Blende den Link ein und kopiere ihn manuell."
           : " Markiere den Text und kopiere ihn manuell.")}
       </p>
-      {link && revealed && (
-        <a href={value} target="_blank" rel="noreferrer">
-          Link öffnen (neuer Tab)
-        </a>
+      {link && (
+        <div className="mt-4">
+          <a
+            role="link"
+            href={masked ? undefined : value}
+            target={masked ? undefined : "_blank"}
+            rel={masked ? undefined : "noreferrer"}
+            aria-disabled={masked || undefined}
+            aria-describedby={masked ? "open-link-hint" : undefined}
+            className={`mt-0 inline-flex items-center gap-1.5 ${masked ? "cursor-not-allowed text-slate-500 no-underline" : ""}`}
+          >
+            Link öffnen (neuer Tab)
+            <svg
+              aria-hidden="true"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M14 4h6v6M20 4 10 14M10 5H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-5" />
+            </svg>
+          </a>
+          {masked && (
+            <small id="open-link-hint" className="mt-1">
+              Der Link ist verborgen. Blende ihn mit dem Auge ein, um ihn zu öffnen.
+            </small>
+          )}
+        </div>
       )}
     </main>
   );

@@ -37,7 +37,16 @@ async function fixture(t) {
     await page.getByRole("button", { name: "Link erstellen" }).click();
     const masked = page.getByRole("textbox", { name: "Link verborgen" });
     assert.match(await masked.inputValue(), /^\*+$/);
-    assert.equal(await page.getByRole("link", { name: /Link öffnen/ }).count(), 0);
+    const open = page.getByRole("link", { name: "Link öffnen (neuer Tab)" });
+    const hint = page.getByText(/Der Link ist verborgen/);
+    async function checkDisabled() {
+      assert.ok(await open.isDisabled());
+      assert.ok(await open.locator("svg").isVisible());
+      assert.equal(await open.getAttribute("href"), null);
+      assert.ok(await hint.isVisible());
+      assert.equal(await open.getAttribute("aria-describedby"), await hint.getAttribute("id"));
+    }
+    await checkDisabled();
     const toggle = page.getByRole("button", { name: "Link anzeigen" });
     assert.ok(await toggle.locator("svg").isVisible());
     const field = await masked.boundingBox();
@@ -46,8 +55,13 @@ async function fixture(t) {
     assert.ok(eye.y >= field.y && eye.y + eye.height <= field.y + field.height);
     await toggle.click();
     const link = new URL(await page.getByRole("textbox", { name: "Link", exact: true }).inputValue());
-    assert.equal(await page.getByRole("link", { name: /Link öffnen/ }).getAttribute("href"), link.href);
+    assert.ok(await open.isEnabled());
+    assert.ok(await open.locator("svg").isVisible());
+    assert.equal(await open.getAttribute("href"), link.href);
+    assert.equal(await open.getAttribute("target"), "_blank");
+    assert.ok(await hint.isHidden());
     await page.getByRole("button", { name: "Link verbergen" }).click();
+    await checkDisabled();
     assert.match(await masked.inputValue(), /^\*+$/);
     assert.equal(link.origin, origin);
     assert.match(link.pathname, /^\/secret\/[a-f0-9-]+$/);

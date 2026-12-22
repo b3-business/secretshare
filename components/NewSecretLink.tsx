@@ -1,14 +1,18 @@
 export default function NewSecretLink() {
   return (
-    <a href="/create" className="mt-0 mb-4 inline-flex items-center gap-2 font-semibold">
+    <a
+      href="/create"
+      className="mt-0 mb-4 inline-flex items-center gap-1.5 font-semibold no-underline hover:underline focus-visible:underline"
+    >
       <svg
         aria-hidden="true"
-        width="20"
-        height="20"
+        className="shrink-0"
+        width="18"
+        height="18"
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"
-        strokeWidth="2"
+        strokeWidth="2.25"
         strokeLinecap="round"
         strokeLinejoin="round"
       >
