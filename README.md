@@ -69,8 +69,8 @@ bun run test
 bun run dev
 ```
 
-CI runs the install, Knip, build, typecheck and test commands on pushes and pull
-requests. It does not deploy. Run the build before testing so Miniflare
+GitHub Actions is disabled for this repository. Run the checks above locally
+before deploying. Run the build before testing so Miniflare
 loads the current Worker bundle. For local development, `bun run dev`
 builds once and prints a loopback URL. Restart after edits. Local data
 does not persist across restarts.
@@ -102,7 +102,7 @@ does not persist across restarts.
   and checks Location without making a TLS connection. This suite needs
   no browser installation.
 - `bun run test:install` installs the Chromium headless shell for Playwright.
-  Run it after updating Playwright. On fresh Linux runners CI adds
+  Run it after updating Playwright. On fresh Linux systems, add
   `--with-deps` to install system libraries.
 - `bun run test:e2e` runs Playwright separately under Node. It starts its own
   loopback Worker, exercises generated links and custom passphrases, and

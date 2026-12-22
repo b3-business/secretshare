@@ -108,6 +108,32 @@ button {
 button:hover {
   background: color-mix(in oklch, theme("colors.primary") 84%, white);
 }
+.link-field {
+  position: relative;
+  margin-top: 7px;
+}
+.link-field textarea {
+  margin-top: 0;
+  padding-right: 54px;
+  resize: none;
+}
+.link-field button {
+  position: absolute;
+  top: 50%;
+  right: 5px;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  color: theme("colors.primary-dark");
+}
+.link-field button:hover {
+  background: #e5f3fc;
+}
 button:disabled,
 button[aria-disabled="true"] {
   opacity: 0.7;

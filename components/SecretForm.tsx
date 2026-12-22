@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, type ReactNode } from "react";
 import type { FieldName, FormResult } from "@/src/formHandler/result";
+import NewSecretLink from "./NewSecretLink";
 
 type Submit = (data: FormData) => Promise<FormResult>;
 
@@ -52,9 +53,9 @@ export default function SecretForm({
     return (
       <main>
         <title>Secret nicht verfügbar – SecretShare</title>
+        <NewSecretLink />
         <h1>Secret nicht verfügbar</h1>
         <p ref={alert} tabIndex={-1} role="alert">{msg.text}</p>
-        <a href="/create">Neues Secret erstellen</a>
       </main>
     );
   }
@@ -132,6 +133,7 @@ function Result({
   const [copyBlocked, setCopyBlocked] = useState(false);
   const autoCopied = useRef(false);
   const masked = link && !revealed;
+  const toggleLabel = masked ? "Link anzeigen" : "Link verbergen";
   const [status, setStatus] = useState({ text: "", sequence: 0 });
   function announce(text: string) {
     setStatus((previous) => ({ text, sequence: previous.sequence + 1 }));
@@ -157,13 +159,15 @@ function Result({
   return (
     <main>
       <title>{link ? "Link erstellt – SecretShare" : "Secret entschlüsselt – SecretShare"}</title>
+      <NewSecretLink />
       <h1 ref={title} tabIndex={-1}>
         {link ? "Link erstellt" : "Secret entschlüsselt"}
       </h1>
       <p>{info}</p>
-      <label>
-        {name}
+      <label htmlFor="result-value">{name}</label>
+      <div className={link ? "link-field" : undefined}>
         <textarea
+          id="result-value"
           rows={link ? 3 : 6}
           readOnly
           value={masked ? "****************" : value}
@@ -172,18 +176,53 @@ function Result({
           onFocus={(e) => { if (!masked) e.currentTarget.select(); }}
           onCopy={masked ? (e) => e.preventDefault() : undefined}
         />
-      </label>
-      {link && (
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={revealed}
-            onChange={(e) => setRevealed(e.currentTarget.checked)}
-          />
-          Link anzeigen
-        </label>
-      )}
-      <button onClick={copy}>{name} kopieren</button>
+        {link && (
+          <button
+            type="button"
+            aria-label={toggleLabel}
+            title={toggleLabel}
+            aria-controls="result-value"
+            onClick={() => setRevealed((visible) => !visible)}
+          >
+            <svg
+              aria-hidden="true"
+              width="22"
+              height="22"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              {masked ? (
+                <>
+                  <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+                  <circle cx="12" cy="12" r="3" />
+                </>
+              ) : (
+                <path d="M3 3l18 18M9.5 5.3A10 10 0 0 1 12 5c6.5 0 10 7 10 7a19 19 0 0 1-3 4M6 6.8A18 18 0 0 0 2 12s3.5 7 10 7a10 10 0 0 0 5-1.3M10 10a3 3 0 0 0 4 4" />
+              )}
+            </svg>
+          </button>
+        )}
+      </div>
+      <button onClick={copy} className="flex items-center justify-center gap-2">
+        <svg
+          aria-hidden="true"
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+        >
+          <rect x="8" y="8" width="13" height="13" rx="2" />
+          <path d="M15 5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2" />
+        </svg>
+        {name} kopieren
+      </button>
       <p role="status">
         <span key={status.sequence}>{status.text}</span>
         {copyBlocked && (masked
@@ -195,7 +234,6 @@ function Result({
           Link öffnen (neuer Tab)
         </a>
       )}
-      <a href="/create">Neues Secret erstellen</a>
     </main>
   );
 }

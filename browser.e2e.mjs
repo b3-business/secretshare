@@ -38,11 +38,16 @@ async function fixture(t) {
     const masked = page.getByRole("textbox", { name: "Link verborgen" });
     assert.match(await masked.inputValue(), /^\*+$/);
     assert.equal(await page.getByRole("link", { name: /Link öffnen/ }).count(), 0);
-    const toggle = page.getByRole("checkbox", { name: "Link anzeigen" });
-    await toggle.check();
+    const toggle = page.getByRole("button", { name: "Link anzeigen" });
+    assert.ok(await toggle.locator("svg").isVisible());
+    const field = await masked.boundingBox();
+    const eye = await toggle.boundingBox();
+    assert.ok(eye.x > field.x + field.width / 2 && eye.x + eye.width <= field.x + field.width);
+    assert.ok(eye.y >= field.y && eye.y + eye.height <= field.y + field.height);
+    await toggle.click();
     const link = new URL(await page.getByRole("textbox", { name: "Link", exact: true }).inputValue());
     assert.equal(await page.getByRole("link", { name: /Link öffnen/ }).getAttribute("href"), link.href);
-    await toggle.uncheck();
+    await page.getByRole("button", { name: "Link verbergen" }).click();
     assert.match(await masked.inputValue(), /^\*+$/);
     assert.equal(link.origin, origin);
     assert.match(link.pathname, /^\/secret\/[a-f0-9-]+$/);
@@ -76,8 +81,20 @@ async function fixture(t) {
   return { page, create, retrieve, checkRequests, workerLoads, payload, origin };
 }
 
+async function checkBackLink(page) {
+  const card = page.getByRole("main");
+  const back = card.getByRole("link", { name: "Neues Secret erstellen", exact: true });
+  assert.equal(await back.getAttribute("href"), "/create");
+  assert.ok(await back.locator("svg").isVisible());
+  const link = await back.boundingBox();
+  const heading = await card.getByRole("heading", { level: 1 }).boundingBox();
+  assert.ok(link.y + link.height <= heading.y);
+  assert.ok(Math.abs(link.x - heading.x) < 2);
+}
+
 test("Generated link decrypts once and then shows the exhausted-link error", async (t) => {
   const { page, create, retrieve, checkRequests, workerLoads, payload } = await fixture(t);
+  await page.setViewportSize({ width: 320, height: 700 });
   await page.evaluate(() => {
     window.copies = [];
     Object.defineProperty(navigator.clipboard, "writeText", {
@@ -86,7 +103,10 @@ test("Generated link decrypts once and then shows the exhausted-link error", asy
   });
   const link = await create();
   assert.deepEqual(await page.evaluate(() => window.copies), [link.href]);
-  await page.getByRole("button", { name: "Link kopieren" }).click();
+  await checkBackLink(page);
+  const copy = page.getByRole("button", { name: "Link kopieren", exact: true });
+  assert.ok(await copy.locator("svg").isVisible());
+  await copy.click();
   assert.deepEqual(await page.evaluate(() => window.copies), [link.href, link.href]);
   const encoded = new URLSearchParams(link.hash.slice(1)).get("encryptionKey");
   assert.ok(encoded);
@@ -99,6 +119,7 @@ test("Generated link decrypts once and then shows the exhausted-link error", asy
   await page.reload();
   await retrieve();
   assert.match(await page.getByRole("alert").innerText(), /aufgebraucht/);
+  await checkBackLink(page);
   checkRequests(link, 2, key);
   assert.equal(workerLoads(), 0);
   assert.ok(!payload().encryptedSecret.includes("."));
@@ -200,7 +221,7 @@ test("Blocked clipboard leaves the link masked and allows manual reveal", async 
   await page.getByRole("button", { name: "Link erstellen" }).click();
   await page.getByText(/Blende den Link ein/).waitFor();
   assert.match(await page.getByLabel("Link verborgen").inputValue(), /^\*+$/);
-  await page.getByLabel("Link anzeigen").check();
+  await page.getByRole("button", { name: "Link anzeigen" }).press("Enter");
   await page.getByText(/Markiere den Text/).waitFor();
   assert.match(await page.getByRole("textbox", { name: "Link", exact: true }).inputValue(), /#&encryptionKey=/);
 });
