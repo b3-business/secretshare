@@ -1,44 +1,96 @@
-import onSubmit from "@/src/formHandler/create.ts";
-import CustomExpireInForm from "@/components/CreateSecret/CustomExpireInForm.tsx";
-import PassphraseInput from "@/components/CreateSecret/PassphraseInput.tsx";
-import ViewCountLimitInput from "@/components/CreateSecret/ViewCountLimitInput.tsx";
+import { useState } from "preact/hooks";
+import submit from "@/src/formHandler/create";
+import SecretForm from "./Log";
 
 export default function CreateSecret() {
+  const [custom, setCustom] = useState(false);
+  const [password, setPassword] = useState(false);
   return (
-    <section class="w-full max-w-[90%] md:max-w-4xl">
-      <h2 class="my-4 text-2xl font-bold items-center flex flex-col">
-        Erstelle ein neues Secret
-      </h2>
-      <form
-        name="createSecret"
-        method="post"
-        class="flex flex-col items-stretch gap-4"
-        onSubmit={onSubmit}
-        autocomplete="off"
-      >
-        <input
-          autocomplete="false"
-          name="hidden"
-          type="text"
-          class="hidden"
-        />
+    <SecretForm
+      submit={submit}
+      action="Link erstellen"
+      loading="Wird verschlüsselt …"
+    >
+      <h1>Secret teilen</h1>
+      <p>Dein Browser verschlüsselt den Inhalt vor dem Senden.</p>
+      <label>
+        Secret
         <textarea
+          required
           name="secret"
-          class="min-h-40 md:min-h-60 p-2 border-2 border-gray-500 rounded"
-          placeholder="Passwort, Token oder andere Information..."
+          rows={5}
+          spellcheck={false}
+          autocapitalize="off"
+          autocorrect="off"
+          placeholder="Passwort, Token oder Nachricht"
         />
-        <span class="text-sm text-gray-500">Der genutze Speicher pro Secret beträgt etwa 64kb. Da das secret beim anlegen verschlüsselt wird, kann die maximale Länge variieren und kleiner ausfallen. (etwa 48kb)</span>
-
-        <div class="grid grid-cols-[min-content_1fr] gap-4 items-center">
-          <CustomExpireInForm />
-          <PassphraseInput />
-          <ViewCountLimitInput />
+      </label>
+      <small>Bis zu etwa 48 KB</small>
+      <div class="pair">
+        <label>
+          Gültig für
+          <select
+            name="duration"
+            onChange={(e) => setCustom(e.currentTarget.value === "custom")}
+          >
+            <option value="24">24 Stunden</option>
+            <option value="1">1 Stunde</option>
+            <option value="168">7 Tage</option>
+            <option value="custom">Eigene Dauer</option>
+          </select>
+        </label>
+        <label>
+          Maximale Abrufe
+          <input
+            name="viewCount"
+            type="number"
+            min="1"
+            defaultValue="1"
+            required
+          />
+        </label>
+      </div>
+      {custom && (
+        <div class="pair">
+          <label>
+            Stunden
+            <input name="h" type="number" min="0" defaultValue="0" />
+          </label>
+          <label>
+            Minuten
+            <input name="m" type="number" min="0" max="59" defaultValue="30" />
+          </label>
         </div>
-
-        <button class="p-2 rounded-lg bg-primary" type="submit">
-          Anlegen
-        </button>
-      </form>
-    </section>
+      )}
+      <p>
+        Das Secret wird gelöscht, sobald die Zeit abläuft oder das Abruflimit
+        erreicht ist.
+      </p>
+      <label class="check">
+        <input
+          type="checkbox"
+          name="usePassphrase"
+          checked={password}
+          onChange={(e) => setPassword(e.currentTarget.checked)}
+        />
+        Eigene Passphrase verwenden
+      </label>
+      {password && (
+        <label>
+          Passphrase
+          <input
+            type="password"
+            name="passphrase"
+            required
+            autocomplete="new-password"
+          />
+        </label>
+      )}
+      <small>
+        {password
+          ? "Teile die Passphrase getrennt vom Link."
+          : "Der Link enthält den Schlüssel. Wer ihn hat, kann das Secret lesen."}
+      </small>
+    </SecretForm>
   );
 }

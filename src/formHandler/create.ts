@@ -12,20 +12,34 @@ export default async function onSubmit(
   if (!secret || secret.length < 1) {
     lastMessage.value = {
       type: "string",
-      text: "Bitte geben Sie ein Secret ein!",
+      text: "Gib ein Secret ein.",
     };
     return;
   }
 
-  let expireIn = -1;
-
-  if (formData.get("customExpireIn")) {
-    const durationFormData = new FormData(
-      document.getElementById("duration") as HTMLFormElement,
-    );
-    const h = Number(durationFormData.get("h") || 0);
-    const m = Number(durationFormData.get("m") || 0);
-    expireIn = (h * 60 + m) * 60 * 1000;
+  const duration = formData.get("duration");
+  const minutes =
+    duration === "custom"
+      ? Number(formData.get("h")) * 60 + Number(formData.get("m"))
+      : Number(duration) * 60;
+  const expireIn = minutes * 60000;
+  if (
+    minutes < 1 ||
+    !Number.isSafeInteger(expireIn) ||
+    Date.now() + expireIn > 8640000000000000
+  ) {
+    lastMessage.value = {
+      type: "error",
+      text: "Wähle eine gültige Dauer von mindestens einer Minute.",
+    };
+    return;
+  }
+  if (new TextEncoder().encode(secret).length > (65000 / 4) * 3 - 16) {
+    lastMessage.value = {
+      type: "error",
+      text: "Das Secret ist zu groß. Kürze es auf weniger als 48 KB.",
+    };
+    return;
   }
 
   let encryptedSecret = secret;
@@ -37,7 +51,7 @@ export default async function onSubmit(
     if (!encryptionKey) {
       lastMessage.value = {
         type: "string",
-        text: "Bitte geben Sie ein Passphrase ein!",
+        text: "Gib eine Passphrase ein.",
       };
       return;
     }
@@ -49,14 +63,11 @@ export default async function onSubmit(
     generatedKey = true;
   }
 
-  const encryptedData = await encrypt(
-    encryptionKey,
-    secret,
-  );
+  const encryptedData = await encrypt(encryptionKey, secret);
   if (encryptedData == undefined) {
     lastMessage.value = {
       type: "error",
-      text: "Fehler beim Verschlüsseln des Secrets!",
+      text: "Das Secret konnte nicht verschlüsselt werden.",
     };
     return;
   }
@@ -65,11 +76,10 @@ export default async function onSubmit(
 
   const allowedViews = Number(formData.get("viewCount") || 1);
 
-  if (encryptedSecret.length > 65000) {
-    // 64kb limit for kv value == 65536 bytes, but metadata is also stored, so we use 65000 as a safe limit
+  if (!Number.isSafeInteger(allowedViews)) {
     lastMessage.value = {
       type: "error",
-      text: "Secret ist zu groß! Bitte kürzen Sie es auf etwa 48kb.",
+      text: "Wähle eine kleinere Anzahl an Abrufen.",
     };
     return;
   }
@@ -81,30 +91,24 @@ export default async function onSubmit(
     },
     body: JSON.stringify({ encryptedSecret, expireIn, allowedViews, iv }),
   });
-  const data = await response.json().catch(() =>
-    lastMessage.value = {
-      type: "error",
-      text: "Fehler beim Erstellen des Secrets!",
-    }
-  );
-  if (data && data.link) {
-    const secretUrl = `${location.origin}/secret/${data.link}${
-      generatedKey ? `#&encryptionKey=${btoa(encryptionKey)}` : ""
-    }`;
-    // copy url to clipboard
-    navigator.clipboard.writeText(secretUrl);
-    lastMessage.value = {
-      type: "secretCreate",
-      secretLink: secretUrl,
-      header: `Link erstellt`,
-      extraInfo: `Link wurde in die Zwischenablage kopiert!`,
-    };
-  }
-  else {
-    lastMessage.value = {
-      type: "error",
-      text: "Datentypen konnten nicht validiert werden. Bitte versuchen Sie es erneut.",
-      extraInfo: `Response: ${JSON.stringify(data)}`,
-    };
-  }
+  if (!response.ok) throw new Error();
+  const data = await response.json();
+  if (!data.link) throw new Error();
+  const secretLink = `${location.origin}/secret/${data.link}${
+    generatedKey ? `#&encryptionKey=${btoa(encryptionKey)}` : ""
+  }`;
+  const durationText =
+    minutes % 60 === 0
+      ? minutes === 60
+        ? "1 Stunde"
+        : minutes / 60 + " Stunden"
+      : minutes === 1
+        ? "1 Minute"
+        : minutes + " Minuten";
+  const limit = allowedViews === 1 ? "1 Abruf" : allowedViews + " Abrufe";
+  lastMessage.value = {
+    type: "secretCreate",
+    secretLink,
+    extraInfo: `Gültig für ${durationText} oder bis zum Abruflimit (${limit}). ${generatedKey ? "Der Link enthält den Schlüssel. Teile ihn vertraulich." : "Teile die Passphrase getrennt vom Link."}`,
+  };
 }

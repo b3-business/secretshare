@@ -1,14 +1,24 @@
 export default function Header() {
   return (
-    <div class="px-2 py-4 mx-auto bg-primary ">
-      <a href="/">
-        <header class="md:max-w-screen mx-auto flex flex-col items-center justify-center">
-          <h1 class="text-4xl font-bold mb-4">SecretShare</h1>
-          <p class="text-2xl text-balance text-center">
-            Teile Passwörter und Tokens sicher über Einmal-View URL
-          </p>
-        </header>
+    <header>
+      <a href="/create">
+        <svg
+          aria-hidden="true"
+          width="44"
+          height="44"
+          viewBox="0 0 44 44"
+          fill="none"
+          stroke-width="5.5"
+          stroke-linecap="round"
+        >
+          <path
+            class="stroke-primary"
+            d="m22 13 5-5a7 7 0 0 1 10 10l-7 7q-4 4-9 1"
+          />
+          <path stroke="#15334a" d="m22 31-5 5A7 7 0 0 1 7 26l7-7q4-4 9-1" />
+        </svg>
+        SecretShare
       </a>
-    </div>
+    </header>
   );
 }

@@ -1,58 +1,49 @@
-import onSubmit from "@/src/formHandler/fetch.ts";
-import { signal } from "@preact/signals";
+import submit from "@/src/formHandler/fetch";
+import SecretForm from "./Log";
 
-const fetched = signal(false);
-const usePassphrase = signal(true);
-
-export default function FetchSecret(
-  props: { uuid: string},
-) {
-
-
-  const clientURL = new URL(location.href)
-  // explicitly using hash here, since query parameter is passed to server. We do not want to expose the encryption key.
-  // URL is explicitly crafted to use Query Parameter syntax by using #& (#-> start of hash parameter, & -> forcing 2nd parameter)
-  const hashData = new URLSearchParams(clientURL.hash)
-  // hash char itself will be first entry, since its not a special character like "?" and "&" and therefore interpreted as key
-
-  const encryptionKey = atob(hashData.get("encryptionKey") || "");
-
-  if (encryptionKey) {
-    // automatic decryption, no need for passphrase
-    usePassphrase.value = false;
+export default function FetchSecret({ uuid }: { uuid: string }) {
+  const encoded = new URLSearchParams(location.hash.slice(1)).get(
+    "encryptionKey",
+  );
+  let key = "";
+  try {
+    if (encoded !== null) {
+      key = atob(encoded);
+      if (!key) throw new Error();
+    }
+  } catch {
+    return (
+      <main>
+        <h1>Link unvollständig</h1>
+        <p>Bitte die Absenderin oder den Absender um den vollständigen Link.</p>
+      </main>
+    );
   }
   return (
-    <form
-      name="fetchSecret"
-      method="post"
-      class="flex flex-col items-center"
-      onSubmit={(ev) => {
-        onSubmit(ev, props.uuid, encryptionKey);
-        fetched.value = true;
-      }}
-      autocomplete="off"
+    <SecretForm
+      action="Secret abrufen"
+      loading="Wird abgerufen …"
+      submit={(e) => submit(e, uuid, key)}
     >
-      {usePassphrase.value && (
-        <label>
-          Passphrase:&nbsp;
-          <input
-            class="p-2 border-2 border-gray-500 rounded"
-            type="password"
-            name="passphrase"
-            required
-            autocomplete="off"
-          />
-        </label>
+      <h1>Secret abrufen</h1>
+      <p>
+        Erst wenn du auf „Secret abrufen“ drückst, zählt ein Abruf. Beim letzten
+        Abruf wird das Secret auf dem Server gelöscht.
+      </p>
+      {!key && (
+        <>
+          <label>
+            Passphrase
+            <input
+              required
+              type="password"
+              name="passphrase"
+              autocomplete="off"
+            />
+          </label>
+          <small>Auch eine falsche Passphrase verbraucht einen Abruf.</small>
+        </>
       )}
-
-      <button
-        name="fetchSecretButton"
-        type="submit"
-        disabled={fetched.value}
-        class={"p-2 rounded-lg" + (fetched.value ? " bg-slate-400 cursor-not-allowed" : " bg-primary")}
-      >
-        Abrufen
-      </button>
-    </form>
+    </SecretForm>
   );
 }

@@ -15,58 +15,30 @@ export default async function onSubmit(
     method: "GET",
   });
 
-  if (response.status >= 400) {
+  if (response.status === 404) {
     lastMessage.value = {
       type: "error",
-      text:
-        "Fehler beim Abrufen des Secrets! Entweder ist der Link abgelaufen oder ungültig.",
+      text: "Der Link ist ungültig, abgelaufen oder aufgebraucht. Bitte um einen neuen Link.",
     };
     return;
   }
-
-  const data = await response.json().catch(() =>
-    lastMessage.value = {
-      type: "error",
-      text:
-        "Fehler beim Abrufen des Secrets! Entweder ist der Link abgelaufen oder ungültig.",
-    }
+  if (!response.ok) throw new Error();
+  const data = await response.json();
+  const secret = await decrypt(
+    data.secret,
+    new Uint8Array(Object.values(data.iv)),
+    encryptionKey || String(formData.get("passphrase")),
   );
-  // turn json object iv into Uint8Array
-  data.iv = new Uint8Array(Object.values(data.iv));
-  if (data == undefined || data.secret == undefined) {
+  const remaining =
+    data.viewsLeft === 0
+      ? "Keine weiteren Abrufe möglich."
+      : `Verbleibende Abrufe: ${data.viewsLeft}`;
+  if (!secret) {
     lastMessage.value = {
       type: "error",
-      text:
-        "Fehler beim Abrufen des Secrets! Entweder ist der Link abgelaufen oder ungültig.",
+      text: `Entschlüsselung fehlgeschlagen. Prüfe ${encryptionKey ? "den Link" : "die Passphrase"}. ${remaining}`,
     };
     return;
   }
-
-  if (encryptionKey) {
-    data.secret = await decrypt(
-      data.secret,
-      data.iv,
-      encryptionKey,
-    ) || false;
-  } else {
-    data.secret = await decrypt(
-      data.secret,
-      data.iv,
-      formData.get("passphrase") as string,
-    ) || false;
-  }
-
-  if (!data.secret) {
-    lastMessage.value = {
-      type: "error",
-      text: `Fehler beim Entschlüsseln des Secrets! Verbleibende Versuche: ${data.viewsLeft}`,
-    };
-    return;
-  }
-
-  lastMessage.value = {
-    type: "secretFetch",
-    extraInfo: `Anzahl verbleibender Ansichten: ${data.viewsLeft}`,
-    secret: data.secret,
-  };
+  lastMessage.value = { type: "secretFetch", secret, extraInfo: remaining };
 }

@@ -1,3 +1,162 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+body {
+  background: #eff6fc;
+  color: #15334a;
+  font:
+    16px/1.5 system-ui,
+    sans-serif;
+  padding: 0 16px;
+}
+header,
+main {
+  max-width: 640px;
+  margin: auto;
+}
+header {
+  padding: 32px 0 22px;
+}
+header a {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 780;
+  font-size: 23px;
+  letter-spacing: -0.8px;
+  color: inherit;
+  text-decoration: none;
+}
+main {
+  background: white;
+  border: 1px solid #ceddeb;
+  border-radius: 18px;
+  padding: clamp(20px, 5vw, 40px);
+  box-shadow: 0 12px 40px #17364909;
+}
+h1 {
+  font-size: clamp(29px, 5vw, 38px);
+  font-weight: 750;
+  line-height: 1.15;
+  letter-spacing: -0.04em;
+}
+p,
+small {
+  display: block;
+  color: #465f70;
+  margin-top: 8px;
+  font-size: 15px;
+}
+small {
+  font-size: 14px;
+}
+label {
+  display: block;
+  font-weight: 650;
+  margin-top: 20px;
+  min-width: 0;
+}
+textarea,
+select,
+input:not([type="checkbox"]) {
+  display: block;
+  width: 100%;
+  margin-top: 7px;
+  border: 1px solid #859fa9;
+  border-radius: 9px;
+  padding: 10px 12px;
+  background: #fbfdfd;
+  font-weight: 400;
+  min-height: 48px;
+  color: #15334a;
+}
+textarea {
+  font-family: ui-monospace, monospace;
+  resize: vertical;
+}
+textarea::placeholder {
+  color: #607480;
+}
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-top: 1px solid #d5e2e4;
+  padding-top: 20px;
+  cursor: pointer;
+}
+input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  accent-color: theme("colors.primary-dark");
+}
+button {
+  background: theme("colors.primary");
+  color: #10283d;
+  width: 100%;
+  padding: 14px;
+  border-radius: 10px;
+  font-weight: 700;
+  margin-top: 24px;
+}
+button:hover {
+  background: color-mix(in oklch, theme("colors.primary") 84%, white);
+}
+button:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+a {
+  display: block;
+  color: theme("colors.primary-dark");
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+main a {
+  margin-top: 18px;
+}
+:focus-visible {
+  outline: 3px solid theme("colors.primary-dark");
+  outline-offset: 3px;
+}
+[role="alert"] {
+  padding: 12px;
+  background: #fff0eb;
+  color: #972d18;
+  margin-top: 18px;
+}
+[role="status"] {
+  color: theme("colors.primary-dark");
+  font-weight: 600;
+}
+@media (max-width: 500px) {
+  header {
+    padding: 14px 0;
+  }
+  body {
+    padding: 0 10px;
+  }
+  .pair {
+    gap: 10px;
+  }
+  .pair label {
+    font-size: 14px;
+  }
+  .pair input,
+  .pair select {
+    font-size: 16px;
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 365px) {
+  .pair {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}
